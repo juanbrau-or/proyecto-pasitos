@@ -91,6 +91,7 @@ function seedCertificates(): CertificateRecord[] {
       issuedByUserId: "usr_staff",
       qrCodeUrl: "http://localhost:3000/verify/cert_demo_pasitos",
       pdfBase64: "",
+      pdfStorageKey: null,
     },
     {
       id: "cert_demo_lectoescritura",
@@ -100,6 +101,7 @@ function seedCertificates(): CertificateRecord[] {
       issuedByUserId: "usr_staff",
       qrCodeUrl: "http://localhost:3000/verify/cert_demo_lectoescritura",
       pdfBase64: "",
+      pdfStorageKey: null,
     },
     {
       id: "cert_demo_familias",
@@ -109,6 +111,7 @@ function seedCertificates(): CertificateRecord[] {
       issuedByUserId: "usr_admin",
       qrCodeUrl: "http://localhost:3000/verify/cert_demo_familias",
       pdfBase64: "",
+      pdfStorageKey: null,
     },
     {
       id: "cert_demo_motricidad",
@@ -118,6 +121,7 @@ function seedCertificates(): CertificateRecord[] {
       issuedByUserId: "usr_staff",
       qrCodeUrl: "http://localhost:3000/verify/cert_demo_motricidad",
       pdfBase64: "",
+      pdfStorageKey: null,
     },
   ];
 }

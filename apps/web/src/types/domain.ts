@@ -18,6 +18,7 @@ export interface CertificateRecord {
   issuedByUserId: string;
   qrCodeUrl: string;
   pdfBase64: string;
+  pdfStorageKey: string | null;
 }
 
 export type DocumentStatus = "PENDING" | "SIGNED";
@@ -49,7 +50,7 @@ export interface SecureFileRecord {
   updatedAt: string;
 }
 
-export type AuditAction = "READ" | "WRITE" | "DELETE" | "SIGN_DOCUMENT";
+export type AuditAction = "READ" | "WRITE" | "DELETE" | "SIGN_DOCUMENT" | "CREATE_CERTIFICATE";
 export type AuditStatus = "SUCCESS" | "DENIED";
 
 export interface AuditLogRecord {

@@ -28,6 +28,7 @@ enum AuditAction {
   WRITE
   DELETE
   SIGN_DOCUMENT
+  CREATE_CERTIFICATE
 }
 
 enum AuditStatus {
@@ -54,6 +55,7 @@ model Certificate {
   issueDate      DateTime @default(now())
   qrCodeUrl      String
   pdfBase64      String   @default("")
+  pdfStorageKey  String?
   issuedByUserId String
 
   @@map("certificates")

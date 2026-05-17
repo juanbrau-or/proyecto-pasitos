@@ -100,7 +100,32 @@ async function uploadEncryptedObject(input: {
   }
 }
 
-async function createPresignedReadUrl(storageKey: string): Promise<{ url: string; expiresAt: string } | null> {
+export async function uploadPrivateObject(input: {
+  storageKey: string;
+  body: Buffer;
+  contentType: string;
+  metadata?: Record<string, string>;
+}): Promise<void> {
+  const config = getStorageConfig();
+  if (config === null) {
+    throw new Error("El almacenamiento S3/MinIO no esta configurado.");
+  }
+
+  await getS3Client(config).send(
+    new PutObjectCommand({
+      Bucket: config.bucket,
+      Key: input.storageKey,
+      Body: input.body,
+      ContentType: input.contentType,
+      Metadata: input.metadata,
+    }),
+  );
+}
+
+export async function createPresignedReadUrl(
+  storageKey: string,
+  responseContentType = "application/octet-stream",
+): Promise<{ url: string; expiresAt: string } | null> {
   const config = getStorageConfig();
   if (config === null) {
     return null;
@@ -110,7 +135,7 @@ async function createPresignedReadUrl(storageKey: string): Promise<{ url: string
     const command = new GetObjectCommand({
       Bucket: config.bucket,
       Key: storageKey,
-      ResponseContentType: "application/octet-stream",
+      ResponseContentType: responseContentType,
     });
     const url = await getSignedUrl(getS3Client(config), command, { expiresIn: signedUrlTtlSeconds });
     return {

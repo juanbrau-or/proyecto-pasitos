@@ -109,6 +109,7 @@ async function main() {
         issueDate,
         issuedByUserId,
         qrCodeUrl: `http://localhost:3000/verify/${id}`,
+        pdfStorageKey: null,
       },
     });
   }

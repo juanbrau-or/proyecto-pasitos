@@ -1,7 +1,7 @@
 import "server-only";
 
 import { documentsRepository } from "@/lib/db/repositories";
-import { sha256Hex } from "@/lib/crypto";
+import { sha256Hex, sha256HexSync } from "@/lib/crypto";
 import type { AuthSession } from "@/types/auth";
 import type { InstitutionalDocumentRecord } from "@/types/domain";
 
@@ -18,6 +18,7 @@ export async function signDocument(
   const signatureHash = await sha256Hex(
     JSON.stringify({
       content: document.content,
+      contentHash: document.contentHash,
       directorId: session.userId,
       timestamp: signedAt,
     }),
@@ -26,7 +27,8 @@ export async function signDocument(
   return documentsRepository.update(documentId, {
     status: "SIGNED",
     signedAt,
-    signedByUserId: session.userId,
+    signedByDirectorId: session.userId,
+    contentHash: document.contentHash || sha256HexSync(document.content),
     signatureHash,
   });
 }

@@ -64,7 +64,7 @@ export async function createSessionCookie(session: Omit<AuthSession, "expiresAt"
   const cookieStore = await cookies();
   cookieStore.set(sessionCookieName, token, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
     maxAge: sessionTtlSeconds,
     path: "/",

@@ -38,12 +38,12 @@ export default async function VerifyPage({ params }: VerifyPageProps) {
               </div>
               <div className="rounded-md bg-stone-100 p-4">
                 <dt className="text-xs font-semibold uppercase text-stone-500">Curso</dt>
-                <dd className="mt-1 text-lg font-medium">{certificate.courseName}</dd>
+                <dd className="mt-1 text-lg font-medium">{certificate.course}</dd>
               </div>
               <div className="rounded-md bg-stone-100 p-4">
                 <dt className="text-xs font-semibold uppercase text-stone-500">Expedicion</dt>
                 <dd className="mt-1 text-lg font-medium">
-                  {new Date(certificate.issuedAt).toLocaleDateString("es-MX", { dateStyle: "long" })}
+                  {new Date(certificate.issueDate).toLocaleDateString("es-MX", { dateStyle: "long" })}
                 </dd>
               </div>
               <div className="rounded-md bg-stone-100 p-4">

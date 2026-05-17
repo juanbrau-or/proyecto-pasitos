@@ -41,8 +41,8 @@ export default async function CertificatesPage() {
             {certificates.map((certificate) => (
               <tr key={certificate.id} className="border-b border-stone-100">
                 <td className="px-4 py-3 font-medium">{certificate.studentName}</td>
-                <td className="px-4 py-3">{certificate.courseName}</td>
-                <td className="px-4 py-3 text-stone-600">{new Date(certificate.issuedAt).toLocaleDateString("es-MX")}</td>
+                <td className="px-4 py-3">{certificate.course}</td>
+                <td className="px-4 py-3 text-stone-600">{new Date(certificate.issueDate).toLocaleDateString("es-MX")}</td>
                 <td className="px-4 py-3">
                   <div className="flex gap-2">
                     <Link href={`/verify/${certificate.id}`} className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-xs font-medium hover:bg-stone-50">

@@ -13,10 +13,10 @@ export interface UserRecord {
 export interface CertificateRecord {
   id: string;
   studentName: string;
-  courseName: string;
-  issuedAt: string;
+  course: string;
+  issueDate: string;
   issuedByUserId: string;
-  verificationUrl: string;
+  qrCodeUrl: string;
   pdfBase64: string;
 }
 
@@ -27,10 +27,11 @@ export interface InstitutionalDocumentRecord {
   title: string;
   documentType: "AGREEMENT" | "LETTER";
   content: string;
+  contentHash: string;
   status: DocumentStatus;
   createdAt: string;
   signedAt: string | null;
-  signedByUserId: string | null;
+  signedByDirectorId: string | null;
   signatureHash: string | null;
 }
 
@@ -39,7 +40,8 @@ export interface SecureFileRecord {
   beneficiaryName: string;
   fileName: string;
   mimeType: string;
-  encryptedPayloadBase64: string;
+  storageKey: string;
+  encryptedMetadataBase64: string;
   ivBase64: string;
   authTagBase64: string;
   createdAt: string;
@@ -59,3 +61,19 @@ export interface AuditLogRecord {
   resourceId: string;
   status: AuditStatus;
 }
+
+export interface SignedFileAccess {
+  record: SecureFileRecord;
+  signedUrl: string | null;
+  expiresAt: string | null;
+}
+
+export type ActionResult<TData> =
+  | {
+      success: true;
+      data: TData;
+    }
+  | {
+      success: false;
+      error: string;
+    };

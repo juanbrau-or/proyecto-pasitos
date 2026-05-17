@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+  DIRECTOR
+}
+
+enum DocumentStatus {
+  PENDING_SIGNATURE
+  SIGNED
+}
+
+enum DocumentType {
+  AGREEMENT
+  LETTER
+}
+
+enum AuditAction {
+  READ
+  WRITE
+  DELETE
+}
+
+enum AuditStatus {
+  SUCCESS
+  DENIED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@map("users")
+}
+
+model Certificate {
+  id             String   @id @default(uuid())
+  studentName    String
+  course         String
+  issueDate      DateTime @default(now())
+  qrCodeUrl      String
+  pdfBase64      String   @default("")
+  issuedByUserId String
+
+  @@map("certificates")
+}
+
+model Document {
+  id                 String         @id @default(uuid())
+  title              String
+  documentType       DocumentType
+  status             DocumentStatus @default(PENDING_SIGNATURE)
+  content            String
+  contentHash        String
+  signatureHash      String?
+  signedByDirectorId String?
+  signedAt           DateTime?
+  createdAt          DateTime       @default(now())
+
+  @@map("documents")
+}
+
+model SecureFile {
+  id                      String   @id @default(uuid())
+  beneficiaryName         String
+  fileName                String
+  mimeType                String
+  storageKey              String
+  encryptedMetadataBase64 String
+  ivBase64                String
+  authTagBase64           String
+  createdByUserId         String
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@map("secure_files")
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  timestamp  DateTime    @default(now())
+  userId     String
+  userRole   UserRole
+  action     AuditAction
+  resourceId String
+  status     AuditStatus
+
+  @@map("audit_logs")
+}

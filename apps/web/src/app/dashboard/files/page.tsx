@@ -3,7 +3,7 @@ import { Eye, FolderLock, LockKeyhole } from "lucide-react";
 import { createSecureFileAction } from "@/app/actions";
 import { requireSession } from "@/lib/auth";
 import { auditLogsRepository, secureFilesRepository } from "@/lib/db/repositories";
-import { readSecureFile } from "@/lib/storage";
+import { getSecureFileAccess } from "@/lib/storage";
 
 interface FilesPageProps {
   searchParams: Promise<{
@@ -15,7 +15,7 @@ export default async function FilesPage({ searchParams }: FilesPageProps) {
   const session = await requireSession(["ADMIN", "STAFF", "DIRECTOR"]);
   const params = await searchParams;
   const [files, logs] = await Promise.all([secureFilesRepository.findMany(), auditLogsRepository.findMany()]);
-  const preview = params.preview === undefined ? null : await readSecureFile(params.preview, session);
+  const preview = params.preview === undefined ? null : await getSecureFileAccess(params.preview, session);
 
   return (
     <section className="space-y-6">
@@ -45,8 +45,21 @@ export default async function FilesPage({ searchParams }: FilesPageProps) {
       </form>
       {preview !== null ? (
         <section className="rounded-lg border border-emerald-200 bg-emerald-50 p-5">
-          <h2 className="text-base font-semibold text-emerald-950">Vista descifrada: {preview.record.fileName}</h2>
-          <pre className="mt-3 whitespace-pre-wrap rounded-md bg-white p-4 text-sm text-stone-800">{preview.content}</pre>
+          <h2 className="text-base font-semibold text-emerald-950">Acceso firmado: {preview.record.fileName}</h2>
+          {preview.signedUrl === null ? (
+            <p className="mt-3 rounded-md bg-white p-4 text-sm text-stone-700">
+              El archivo existe en la base de datos, pero el almacenamiento S3 no esta configurado o no respondio.
+            </p>
+          ) : (
+            <div className="mt-3 rounded-md bg-white p-4">
+              <a href={preview.signedUrl} className="text-sm font-semibold text-emerald-800 hover:text-emerald-700">
+                Abrir URL firmada privada
+              </a>
+              <p className="mt-2 text-xs text-stone-500">
+                Expira el {preview.expiresAt === null ? "" : new Date(preview.expiresAt).toLocaleString("es-MX")}
+              </p>
+            </div>
+          )}
         </section>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">

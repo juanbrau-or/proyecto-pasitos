@@ -1,8 +1,8 @@
 import "server-only";
 
-import { createCipheriv, randomBytes, scryptSync } from "crypto";
-import { createJsonRepository } from "./json-store";
-import { hashPassword } from "@/lib/crypto";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { hashPassword, sha256HexSync } from "@/lib/crypto";
 import type {
   AuditLogRecord,
   CertificateRecord,
@@ -11,7 +11,43 @@ import type {
   UserRecord,
 } from "@/types/domain";
 
-const now = new Date().toISOString();
+type Identifiable = { id: string };
+
+export interface Repository<TRecord extends Identifiable> {
+  findMany: () => Promise<TRecord[]>;
+  findById: (id: string) => Promise<TRecord | null>;
+  create: (record: TRecord) => Promise<TRecord>;
+  update: (id: string, patch: Partial<Omit<TRecord, "id">>) => Promise<TRecord | null>;
+}
+
+const bootTime = new Date("2026-05-17T05:25:21.836Z").toISOString();
+
+function toIso(value: Date | string | null): string | null {
+  if (value === null) {
+    return null;
+  }
+  return value instanceof Date ? value.toISOString() : value;
+}
+
+function normalizeDbError(error: unknown): Error {
+  return error instanceof Error ? error : new Error("Error desconocido de base de datos.");
+}
+
+async function withGracefulDb<TValue>(
+  operation: () => Promise<TValue>,
+  fallback: () => TValue | Promise<TValue>,
+): Promise<TValue> {
+  if (process.env.DATABASE_URL === undefined || process.env.DATABASE_URL.trim() === "") {
+    return Promise.resolve(fallback());
+  }
+
+  try {
+    return await operation();
+  } catch (error) {
+    console.error("[pasitos-db] Prisma unavailable, using degraded in-memory data.", normalizeDbError(error).message);
+    return Promise.resolve(fallback());
+  }
+}
 
 function seedUsers(): UserRecord[] {
   return [
@@ -22,7 +58,7 @@ function seedUsers(): UserRecord[] {
       role: "ADMIN",
       passwordHash: hashPassword("pasitos-admin"),
       active: true,
-      createdAt: now,
+      createdAt: bootTime,
     },
     {
       id: "usr_staff",
@@ -31,7 +67,7 @@ function seedUsers(): UserRecord[] {
       role: "STAFF",
       passwordHash: hashPassword("pasitos-staff"),
       active: true,
-      createdAt: now,
+      createdAt: bootTime,
     },
     {
       id: "usr_director",
@@ -40,7 +76,7 @@ function seedUsers(): UserRecord[] {
       role: "DIRECTOR",
       passwordHash: hashPassword("pasitos-director"),
       active: true,
-      createdAt: now,
+      createdAt: bootTime,
     },
   ];
 }
@@ -50,110 +86,83 @@ function seedCertificates(): CertificateRecord[] {
     {
       id: "cert_demo_pasitos",
       studentName: "Sofia Hernandez",
-      courseName: "Taller de Estimulacion Temprana",
-      issuedAt: now,
+      course: "Taller de Estimulacion Temprana",
+      issueDate: bootTime,
       issuedByUserId: "usr_staff",
-      verificationUrl: "http://localhost:3000/verify/cert_demo_pasitos",
+      qrCodeUrl: "http://localhost:3000/verify/cert_demo_pasitos",
       pdfBase64: "",
     },
     {
       id: "cert_demo_lectoescritura",
       studentName: "Diego Ramirez",
-      courseName: "Programa de Lectoescritura Inicial",
-      issuedAt: now,
+      course: "Programa de Lectoescritura Inicial",
+      issueDate: bootTime,
       issuedByUserId: "usr_staff",
-      verificationUrl: "http://localhost:3000/verify/cert_demo_lectoescritura",
+      qrCodeUrl: "http://localhost:3000/verify/cert_demo_lectoescritura",
       pdfBase64: "",
     },
     {
       id: "cert_demo_familias",
       studentName: "Valentina Lopez",
-      courseName: "Acompanamiento Familiar y Crianza Positiva",
-      issuedAt: now,
+      course: "Acompanamiento Familiar y Crianza Positiva",
+      issueDate: bootTime,
       issuedByUserId: "usr_admin",
-      verificationUrl: "http://localhost:3000/verify/cert_demo_familias",
+      qrCodeUrl: "http://localhost:3000/verify/cert_demo_familias",
       pdfBase64: "",
     },
     {
       id: "cert_demo_motricidad",
       studentName: "Nicolas Perez",
-      courseName: "Taller de Motricidad y Juego",
-      issuedAt: now,
+      course: "Taller de Motricidad y Juego",
+      issueDate: bootTime,
       issuedByUserId: "usr_staff",
-      verificationUrl: "http://localhost:3000/verify/cert_demo_motricidad",
+      qrCodeUrl: "http://localhost:3000/verify/cert_demo_motricidad",
       pdfBase64: "",
     },
   ];
 }
 
 function seedDocuments(): InstitutionalDocumentRecord[] {
-  return [
+  const documents = [
     {
       id: "doc_convenio_001",
       title: "Convenio de colaboracion comunitaria",
-      documentType: "AGREEMENT",
+      documentType: "AGREEMENT" as const,
       content:
         "Convenio institucional entre Pasitos y aliados comunitarios para coordinar actividades de atencion, formacion y seguimiento.",
-      status: "PENDING_SIGNATURE",
-      createdAt: now,
-      signedAt: null,
-      signedByUserId: null,
-      signatureHash: null,
     },
     {
       id: "doc_carta_001",
       title: "Carta institucional de acreditacion",
-      documentType: "LETTER",
+      documentType: "LETTER" as const,
       content:
         "Carta oficial que acredita la participacion de Pasitos en programas de apoyo a beneficiarios y familias.",
-      status: "PENDING_SIGNATURE",
-      createdAt: now,
-      signedAt: null,
-      signedByUserId: null,
-      signatureHash: null,
     },
     {
       id: "doc_convenio_002",
       title: "Convenio de resguardo de datos sensibles",
-      documentType: "AGREEMENT",
+      documentType: "AGREEMENT" as const,
       content:
         "Acuerdo interno para regular el acceso a expedientes de beneficiarios, bitacoras de auditoria y protocolos de confidencialidad.",
-      status: "PENDING_SIGNATURE",
-      createdAt: now,
-      signedAt: null,
-      signedByUserId: null,
-      signatureHash: null,
     },
     {
       id: "doc_carta_002",
       title: "Carta de autorizacion para talleres externos",
-      documentType: "LETTER",
+      documentType: "LETTER" as const,
       content:
         "Carta institucional para autorizar actividades formativas fuera de sede con acompanamiento administrativo y supervision directiva.",
-      status: "PENDING_SIGNATURE",
-      createdAt: now,
-      signedAt: null,
-      signedByUserId: null,
-      signatureHash: null,
     },
   ];
-}
 
-function encryptSeedFile(content: string): Pick<
-  SecureFileRecord,
-  "encryptedPayloadBase64" | "ivBase64" | "authTagBase64"
-> {
-  const secret = process.env.PASITOS_STORAGE_SECRET ?? "pasitos-dev-storage-secret-change-before-production";
-  const key = scryptSync(secret, "pasitos-secure-files", 32);
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const encrypted = Buffer.concat([cipher.update(content, "utf8"), cipher.final()]);
-
-  return {
-    encryptedPayloadBase64: encrypted.toString("base64"),
-    ivBase64: iv.toString("base64"),
-    authTagBase64: cipher.getAuthTag().toString("base64"),
-  };
+  return documents.map((document) => ({
+    ...document,
+    status: "PENDING_SIGNATURE",
+    contentHash: sha256HexSync(document.content),
+    createdAt: bootTime,
+    signedAt: null,
+    signedByDirectorId: null,
+    signatureHash: null,
+  }));
 }
 
 function seedSecureFiles(): SecureFileRecord[] {
@@ -163,48 +172,331 @@ function seedSecureFiles(): SecureFileRecord[] {
       beneficiaryName: "Mateo Garcia",
       fileName: "historial-inicial.txt",
       mimeType: "text/plain",
-      ...encryptSeedFile(
-        "Evaluacion inicial: lenguaje receptivo en seguimiento. Contacto familiar autorizado para sesiones de martes.",
-      ),
-      createdAt: now,
+      storageKey: "demo/file_mateo_historial.enc",
+      encryptedMetadataBase64: "RGVtbyBjaWZyYWRvIGRlIGhpc3RvcmlhbCBpbmljaWFs",
+      ivBase64: "ZGVtby1pdi0xMjM0NTY=",
+      authTagBase64: "ZGVtby1hdXRoLXRhZy0xMjM=",
+      createdAt: bootTime,
       createdByUserId: "usr_staff",
-      updatedAt: now,
+      updatedAt: bootTime,
     },
     {
       id: "file_lucia_identidad",
       beneficiaryName: "Lucia Torres",
       fileName: "identificacion-responsable.txt",
       mimeType: "text/plain",
-      ...encryptSeedFile(
-        "Documento de identidad del responsable validado. CURP y domicilio resguardados para tramite interno.",
-      ),
-      createdAt: now,
+      storageKey: "demo/file_lucia_identidad.enc",
+      encryptedMetadataBase64: "RGVtbyBjaWZyYWRvIGRlIGlkZW50aWRhZA==",
+      ivBase64: "ZGVtby1pdi0xMjM0NTc=",
+      authTagBase64: "ZGVtby1hdXRoLXRhZy0xMjQ=",
+      createdAt: bootTime,
       createdByUserId: "usr_admin",
-      updatedAt: now,
+      updatedAt: bootTime,
     },
     {
       id: "file_emiliano_medico",
       beneficiaryName: "Emiliano Cruz",
       fileName: "nota-medica.txt",
       mimeType: "text/plain",
-      ...encryptSeedFile(
-        "Nota medica: alergia alimentaria reportada. Requiere aviso previo en talleres con refrigerio.",
-      ),
-      createdAt: now,
+      storageKey: "demo/file_emiliano_medico.enc",
+      encryptedMetadataBase64: "RGVtbyBjaWZyYWRvIGRlIG5vdGEgbWVkaWNh",
+      ivBase64: "ZGVtby1pdi0xMjM0NTg=",
+      authTagBase64: "ZGVtby1hdXRoLXRhZy0xMjU=",
+      createdAt: bootTime,
       createdByUserId: "usr_admin",
-      updatedAt: now,
+      updatedAt: bootTime,
     },
   ];
 }
 
-export const usersRepository = createJsonRepository<UserRecord>("users.json", seedUsers);
-export const certificatesRepository = createJsonRepository<CertificateRecord>(
-  "certificates.json",
-  seedCertificates,
-);
-export const documentsRepository = createJsonRepository<InstitutionalDocumentRecord>(
-  "documents.json",
-  seedDocuments,
-);
-export const secureFilesRepository = createJsonRepository<SecureFileRecord>("files.json", seedSecureFiles);
-export const auditLogsRepository = createJsonRepository<AuditLogRecord>("audit-logs.json", () => []);
+function seedAuditLogs(): AuditLogRecord[] {
+  return [
+    {
+      id: "audit_seed_cert_001",
+      timestamp: bootTime,
+      userId: "usr_staff",
+      userRole: "STAFF",
+      action: "WRITE",
+      resourceId: "cert_demo_lectoescritura",
+      status: "SUCCESS",
+    },
+    {
+      id: "audit_seed_file_001",
+      timestamp: bootTime,
+      userId: "usr_admin",
+      userRole: "ADMIN",
+      action: "WRITE",
+      resourceId: "file_lucia_identidad",
+      status: "SUCCESS",
+    },
+    {
+      id: "audit_seed_file_002",
+      timestamp: bootTime,
+      userId: "usr_director",
+      userRole: "DIRECTOR",
+      action: "READ",
+      resourceId: "file_mateo_historial",
+      status: "SUCCESS",
+    },
+  ];
+}
+
+const memory = {
+  users: seedUsers(),
+  certificates: seedCertificates(),
+  documents: seedDocuments(),
+  secureFiles: seedSecureFiles(),
+  auditLogs: seedAuditLogs(),
+};
+
+function inMemoryRepository<TRecord extends Identifiable>(records: TRecord[]): Repository<TRecord> {
+  return {
+    async findMany() {
+      return records;
+    },
+    async findById(id: string) {
+      return records.find((record) => record.id === id) ?? null;
+    },
+    async create(record: TRecord) {
+      records.push(record);
+      return record;
+    },
+    async update(id: string, patch: Partial<Omit<TRecord, "id">>) {
+      const index = records.findIndex((record) => record.id === id);
+      if (index === -1) {
+        return null;
+      }
+      const updated = { ...records[index], ...patch };
+      records.splice(index, 1, updated);
+      return updated;
+    },
+  };
+}
+
+function mapUser(user: Prisma.UserGetPayload<object>): UserRecord {
+  return { ...user, createdAt: toIso(user.createdAt) ?? bootTime };
+}
+
+function mapCertificate(certificate: Prisma.CertificateGetPayload<object>): CertificateRecord {
+  return { ...certificate, issueDate: toIso(certificate.issueDate) ?? bootTime };
+}
+
+function mapDocument(document: Prisma.DocumentGetPayload<object>): InstitutionalDocumentRecord {
+  return {
+    ...document,
+    createdAt: toIso(document.createdAt) ?? bootTime,
+    signedAt: toIso(document.signedAt),
+  };
+}
+
+function mapSecureFile(file: Prisma.SecureFileGetPayload<object>): SecureFileRecord {
+  return {
+    ...file,
+    createdAt: toIso(file.createdAt) ?? bootTime,
+    updatedAt: toIso(file.updatedAt) ?? bootTime,
+  };
+}
+
+function mapAuditLog(log: Prisma.AuditLogGetPayload<object>): AuditLogRecord {
+  return { ...log, timestamp: toIso(log.timestamp) ?? bootTime };
+}
+
+export const usersRepository: Repository<UserRecord> = {
+  async findMany() {
+    return withGracefulDb(
+      async () => (await prisma.user.findMany({ orderBy: { createdAt: "asc" } })).map(mapUser),
+      () => memory.users,
+    );
+  },
+  async findById(id) {
+    return withGracefulDb(
+      async () => {
+        const user = await prisma.user.findUnique({ where: { id } });
+        return user === null ? null : mapUser(user);
+      },
+      () => memory.users.find((user) => user.id === id) ?? null,
+    );
+  },
+  async create(record) {
+    return withGracefulDb(
+      async () => mapUser(await prisma.user.create({ data: record })),
+      () => inMemoryRepository(memory.users).create(record),
+    );
+  },
+  async update(id, patch) {
+    return withGracefulDb(
+      async () => mapUser(await prisma.user.update({ where: { id }, data: patch })),
+      () => inMemoryRepository(memory.users).update(id, patch),
+    );
+  },
+};
+
+export const certificatesRepository: Repository<CertificateRecord> = {
+  async findMany() {
+    return withGracefulDb(
+      async () => (await prisma.certificate.findMany({ orderBy: { issueDate: "asc" } })).map(mapCertificate),
+      () => memory.certificates,
+    );
+  },
+  async findById(id) {
+    return withGracefulDb(
+      async () => {
+        const certificate = await prisma.certificate.findUnique({ where: { id } });
+        return certificate === null ? null : mapCertificate(certificate);
+      },
+      () => memory.certificates.find((certificate) => certificate.id === id) ?? null,
+    );
+  },
+  async create(record) {
+    return withGracefulDb(
+      async () => mapCertificate(await prisma.certificate.create({ data: { ...record, issueDate: new Date(record.issueDate) } })),
+      () => inMemoryRepository(memory.certificates).create(record),
+    );
+  },
+  async update(id, patch) {
+    return withGracefulDb(
+      async () =>
+        mapCertificate(
+          await prisma.certificate.update({
+            where: { id },
+            data: { ...patch, issueDate: patch.issueDate === undefined ? undefined : new Date(patch.issueDate) },
+          }),
+        ),
+      () => inMemoryRepository(memory.certificates).update(id, patch),
+    );
+  },
+};
+
+export const documentsRepository: Repository<InstitutionalDocumentRecord> = {
+  async findMany() {
+    return withGracefulDb(
+      async () => (await prisma.document.findMany({ orderBy: { createdAt: "asc" } })).map(mapDocument),
+      () => memory.documents,
+    );
+  },
+  async findById(id) {
+    return withGracefulDb(
+      async () => {
+        const document = await prisma.document.findUnique({ where: { id } });
+        return document === null ? null : mapDocument(document);
+      },
+      () => memory.documents.find((document) => document.id === id) ?? null,
+    );
+  },
+  async create(record) {
+    return withGracefulDb(
+      async () =>
+        mapDocument(
+          await prisma.document.create({
+            data: {
+              ...record,
+              createdAt: new Date(record.createdAt),
+              signedAt: record.signedAt === null ? null : new Date(record.signedAt),
+            },
+          }),
+        ),
+      () => inMemoryRepository(memory.documents).create(record),
+    );
+  },
+  async update(id, patch) {
+    return withGracefulDb(
+      async () =>
+        mapDocument(
+          await prisma.document.update({
+            where: { id },
+            data: {
+              ...patch,
+              createdAt: patch.createdAt === undefined ? undefined : new Date(patch.createdAt),
+              signedAt: patch.signedAt === undefined || patch.signedAt === null ? patch.signedAt : new Date(patch.signedAt),
+            },
+          }),
+        ),
+      () => inMemoryRepository(memory.documents).update(id, patch),
+    );
+  },
+};
+
+export const secureFilesRepository: Repository<SecureFileRecord> = {
+  async findMany() {
+    return withGracefulDb(
+      async () => (await prisma.secureFile.findMany({ orderBy: { createdAt: "asc" } })).map(mapSecureFile),
+      () => memory.secureFiles,
+    );
+  },
+  async findById(id) {
+    return withGracefulDb(
+      async () => {
+        const file = await prisma.secureFile.findUnique({ where: { id } });
+        return file === null ? null : mapSecureFile(file);
+      },
+      () => memory.secureFiles.find((file) => file.id === id) ?? null,
+    );
+  },
+  async create(record) {
+    return withGracefulDb(
+      async () =>
+        mapSecureFile(
+          await prisma.secureFile.create({
+            data: {
+              ...record,
+              createdAt: new Date(record.createdAt),
+              updatedAt: new Date(record.updatedAt),
+            },
+          }),
+        ),
+      () => inMemoryRepository(memory.secureFiles).create(record),
+    );
+  },
+  async update(id, patch) {
+    return withGracefulDb(
+      async () =>
+        mapSecureFile(
+          await prisma.secureFile.update({
+            where: { id },
+            data: {
+              ...patch,
+              createdAt: patch.createdAt === undefined ? undefined : new Date(patch.createdAt),
+              updatedAt: patch.updatedAt === undefined ? undefined : new Date(patch.updatedAt),
+            },
+          }),
+        ),
+      () => inMemoryRepository(memory.secureFiles).update(id, patch),
+    );
+  },
+};
+
+export const auditLogsRepository: Repository<AuditLogRecord> = {
+  async findMany() {
+    return withGracefulDb(
+      async () => (await prisma.auditLog.findMany({ orderBy: { timestamp: "asc" } })).map(mapAuditLog),
+      () => memory.auditLogs,
+    );
+  },
+  async findById(id) {
+    return withGracefulDb(
+      async () => {
+        const log = await prisma.auditLog.findUnique({ where: { id } });
+        return log === null ? null : mapAuditLog(log);
+      },
+      () => memory.auditLogs.find((log) => log.id === id) ?? null,
+    );
+  },
+  async create(record) {
+    return withGracefulDb(
+      async () => mapAuditLog(await prisma.auditLog.create({ data: { ...record, timestamp: new Date(record.timestamp) } })),
+      () => inMemoryRepository(memory.auditLogs).create(record),
+    );
+  },
+  async update(id, patch) {
+    return withGracefulDb(
+      async () =>
+        mapAuditLog(
+          await prisma.auditLog.update({
+            where: { id },
+            data: { ...patch, timestamp: patch.timestamp === undefined ? undefined : new Date(patch.timestamp) },
+          }),
+        ),
+      () => inMemoryRepository(memory.auditLogs).update(id, patch),
+    );
+  },
+};

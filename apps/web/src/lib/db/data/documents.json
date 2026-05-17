@@ -1,0 +1,24 @@
+[
+  {
+    "id": "doc_convenio_001",
+    "title": "Convenio de colaboracion comunitaria",
+    "documentType": "AGREEMENT",
+    "content": "Convenio institucional entre Pasitos y aliados comunitarios para coordinar actividades de atencion, formacion y seguimiento.",
+    "status": "PENDING_SIGNATURE",
+    "createdAt": "2026-05-17T05:02:11.527Z",
+    "signedAt": null,
+    "signedByUserId": null,
+    "signatureHash": null
+  },
+  {
+    "id": "doc_carta_001",
+    "title": "Carta institucional de acreditacion",
+    "documentType": "LETTER",
+    "content": "Carta oficial que acredita la participacion de Pasitos en programas de apoyo a beneficiarios y familias.",
+    "status": "PENDING_SIGNATURE",
+    "createdAt": "2026-05-17T05:02:11.527Z",
+    "signedAt": null,
+    "signedByUserId": null,
+    "signatureHash": null
+  }
+]

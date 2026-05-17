@@ -1,0 +1,11 @@
+[
+  {
+    "id": "cert_demo_pasitos",
+    "studentName": "Sofia Hernandez",
+    "courseName": "Taller de Estimulacion Temprana",
+    "issuedAt": "2026-05-17T05:02:11.527Z",
+    "issuedByUserId": "usr_staff",
+    "verificationUrl": "http://localhost:3000/verify/cert_demo_pasitos",
+    "pdfBase64": ""
+  }
+]

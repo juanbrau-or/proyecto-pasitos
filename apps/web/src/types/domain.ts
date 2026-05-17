@@ -1,0 +1,61 @@
+import type { UserRole } from "./auth";
+
+export interface UserRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  passwordHash: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface CertificateRecord {
+  id: string;
+  studentName: string;
+  courseName: string;
+  issuedAt: string;
+  issuedByUserId: string;
+  verificationUrl: string;
+  pdfBase64: string;
+}
+
+export type DocumentStatus = "PENDING_SIGNATURE" | "SIGNED";
+
+export interface InstitutionalDocumentRecord {
+  id: string;
+  title: string;
+  documentType: "AGREEMENT" | "LETTER";
+  content: string;
+  status: DocumentStatus;
+  createdAt: string;
+  signedAt: string | null;
+  signedByUserId: string | null;
+  signatureHash: string | null;
+}
+
+export interface SecureFileRecord {
+  id: string;
+  beneficiaryName: string;
+  fileName: string;
+  mimeType: string;
+  encryptedPayloadBase64: string;
+  ivBase64: string;
+  authTagBase64: string;
+  createdAt: string;
+  createdByUserId: string;
+  updatedAt: string;
+}
+
+export type AuditAction = "READ" | "WRITE" | "DELETE";
+export type AuditStatus = "SUCCESS" | "DENIED";
+
+export interface AuditLogRecord {
+  id: string;
+  timestamp: string;
+  userId: string;
+  userRole: UserRole;
+  action: AuditAction;
+  resourceId: string;
+  status: AuditStatus;
+}

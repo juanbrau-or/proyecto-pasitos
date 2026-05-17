@@ -4,6 +4,7 @@ import { authRuntimeConfig } from "@/auth.config";
 import type { UserRole } from "@/types/auth";
 
 const routeRoles: Array<{ prefix: string; roles: readonly UserRole[] }> = [
+  { prefix: "/dashboard/analytics", roles: ["ADMIN", "DIRECTOR"] },
   { prefix: "/dashboard/signatures", roles: ["DIRECTOR"] },
   { prefix: "/dashboard/certificates", roles: ["ADMIN", "STAFF"] },
   { prefix: "/dashboard/files", roles: ["ADMIN", "STAFF", "DIRECTOR"] },
@@ -21,7 +22,9 @@ export default auth((request) => {
 
   const policy = routeRoles.find((route) => request.nextUrl.pathname.startsWith(route.prefix));
   if (policy !== undefined && !policy.roles.includes(request.auth.user.role)) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    const deniedUrl = new URL("/dashboard", request.url);
+    deniedUrl.searchParams.set("access", "denied");
+    return NextResponse.redirect(deniedUrl);
   }
 
   return NextResponse.next();

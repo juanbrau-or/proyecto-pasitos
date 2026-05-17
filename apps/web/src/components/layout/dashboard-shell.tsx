@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Award, FileSignature, FolderLock, LayoutDashboard, LogOut } from "lucide-react";
+import { Award, BarChart3, FileSignature, FolderLock, LayoutDashboard, LogOut } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import type { AuthSession } from "@/types/auth";
 
 const navigation = [
   { href: "/dashboard", label: "Resumen", icon: LayoutDashboard },
+  { href: "/dashboard/analytics", label: "Analitica", icon: BarChart3 },
   { href: "/dashboard/certificates", label: "Certificados", icon: Award },
   { href: "/dashboard/signatures", label: "Firmas", icon: FileSignature },
   { href: "/dashboard/files", label: "Expedientes", icon: FolderLock },

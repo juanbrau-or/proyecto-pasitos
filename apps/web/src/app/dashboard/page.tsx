@@ -3,8 +3,15 @@ import { Award, FileSignature, FolderLock, ShieldCheck } from "lucide-react";
 import { auditLogsRepository, certificatesRepository, documentsRepository, secureFilesRepository } from "@/lib/db/repositories";
 import { requireSession } from "@/lib/auth";
 
-export default async function DashboardPage() {
+interface DashboardPageProps {
+  searchParams: Promise<{
+    access?: string;
+  }>;
+}
+
+export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const session = await requireSession();
+  const params = await searchParams;
   const [certificates, documents, files, logs] = await Promise.all([
     certificatesRepository.findMany(),
     documentsRepository.findMany(),
@@ -32,6 +39,11 @@ export default async function DashboardPage() {
           Sesion activa para {session.name}. Los accesos se restringen por rol desde middleware y servidor.
         </p>
       </div>
+      {params.access === "denied" ? (
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Acceso denegado. Tu rol no tiene permiso para consultar esa seccion.
+        </div>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => {
           const Icon = metric.icon;

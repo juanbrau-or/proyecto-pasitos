@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "id": "audit_seed_cert_001",
+    "timestamp": "2026-05-17T05:25:21.836Z",
+    "userId": "usr_staff",
+    "userRole": "STAFF",
+    "action": "WRITE",
+    "resourceId": "cert_demo_lectoescritura",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "audit_seed_file_001",
+    "timestamp": "2026-05-17T05:25:21.836Z",
+    "userId": "usr_admin",
+    "userRole": "ADMIN",
+    "action": "WRITE",
+    "resourceId": "file_lucia_identidad",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "audit_seed_file_002",
+    "timestamp": "2026-05-17T05:25:21.836Z",
+    "userId": "usr_director",
+    "userRole": "DIRECTOR",
+    "action": "READ",
+    "resourceId": "file_mateo_historial",
+    "status": "SUCCESS"
+  },
+  {
+    "id": "audit_seed_denied_001",
+    "timestamp": "2026-05-17T05:25:21.836Z",
+    "userId": "usr_staff",
+    "userRole": "STAFF",
+    "action": "DELETE",
+    "resourceId": "file_emiliano_medico",
+    "status": "DENIED"
+  }
+]

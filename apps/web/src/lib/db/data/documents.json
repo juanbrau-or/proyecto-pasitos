@@ -20,5 +20,27 @@
     "signedAt": null,
     "signedByUserId": null,
     "signatureHash": null
+  },
+  {
+    "id": "doc_convenio_002",
+    "title": "Convenio de resguardo de datos sensibles",
+    "documentType": "AGREEMENT",
+    "content": "Acuerdo interno para regular el acceso a expedientes de beneficiarios, bitacoras de auditoria y protocolos de confidencialidad.",
+    "status": "PENDING_SIGNATURE",
+    "createdAt": "2026-05-17T05:25:21.836Z",
+    "signedAt": null,
+    "signedByUserId": null,
+    "signatureHash": null
+  },
+  {
+    "id": "doc_carta_002",
+    "title": "Carta de autorizacion para talleres externos",
+    "documentType": "LETTER",
+    "content": "Carta institucional para autorizar actividades formativas fuera de sede con acompanamiento administrativo y supervision directiva.",
+    "status": "PENDING_SIGNATURE",
+    "createdAt": "2026-05-17T05:25:21.836Z",
+    "signedAt": null,
+    "signedByUserId": null,
+    "signatureHash": null
   }
 ]

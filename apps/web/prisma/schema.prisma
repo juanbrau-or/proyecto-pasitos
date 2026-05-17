@@ -14,7 +14,7 @@ enum UserRole {
 }
 
 enum DocumentStatus {
-  PENDING_SIGNATURE
+  PENDING
   SIGNED
 }
 
@@ -27,6 +27,7 @@ enum AuditAction {
   READ
   WRITE
   DELETE
+  SIGN_DOCUMENT
 }
 
 enum AuditStatus {
@@ -62,7 +63,7 @@ model Document {
   id                 String         @id @default(uuid())
   title              String
   documentType       DocumentType
-  status             DocumentStatus @default(PENDING_SIGNATURE)
+  status             DocumentStatus @default(PENDING)
   content            String
   contentHash        String
   signatureHash      String?

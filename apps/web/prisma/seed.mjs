@@ -124,7 +124,7 @@ async function main() {
       },
       create: {
         ...document,
-        status: "PENDING_SIGNATURE",
+        status: "PENDING",
         contentHash: sha256Hex(document.content),
         createdAt: issueDate,
       },

@@ -16,7 +16,7 @@ export default async function DashboardPage() {
     { label: "Certificados", value: certificates.length, href: "/dashboard/certificates", icon: Award },
     {
       label: "Pendientes de firma",
-      value: documents.filter((document) => document.status === "PENDING_SIGNATURE").length,
+      value: documents.filter((document) => document.status === "PENDING").length,
       href: "/dashboard/signatures",
       icon: FileSignature,
     },

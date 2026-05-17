@@ -1,34 +1,28 @@
 import "server-only";
 
-import { documentsRepository } from "@/lib/db/repositories";
-import { sha256Hex, sha256HexSync } from "@/lib/crypto";
-import type { AuthSession } from "@/types/auth";
-import type { InstitutionalDocumentRecord } from "@/types/domain";
+import { createHash } from "crypto";
 
-export async function signDocument(
-  documentId: string,
-  session: AuthSession,
-): Promise<InstitutionalDocumentRecord | null> {
-  const document = await documentsRepository.findById(documentId);
-  if (document === null || document.status === "SIGNED") {
-    return document;
+function getSignatureSecret(): string {
+  const secret = process.env.ENCRYPTION_KEY;
+  if (secret === undefined || secret.trim() === "") {
+    throw new Error("ENCRYPTION_KEY no esta configurada para generar firmas criptograficas.");
   }
+  return secret;
+}
 
-  const signedAt = new Date().toISOString();
-  const signatureHash = await sha256Hex(
-    JSON.stringify({
-      content: document.content,
-      contentHash: document.contentHash,
-      directorId: session.userId,
-      timestamp: signedAt,
-    }),
-  );
+export async function generateDocumentHash(
+  documentId: string,
+  content: string,
+  directorId: string,
+  timestamp: Date,
+): Promise<string> {
+  const deterministicPayload = [
+    documentId,
+    content,
+    directorId,
+    timestamp.toISOString(),
+    getSignatureSecret(),
+  ].join("|");
 
-  return documentsRepository.update(documentId, {
-    status: "SIGNED",
-    signedAt,
-    signedByDirectorId: session.userId,
-    contentHash: document.contentHash || sha256HexSync(document.content),
-    signatureHash,
-  });
+  return createHash("sha256").update(deterministicPayload, "utf8").digest("hex");
 }

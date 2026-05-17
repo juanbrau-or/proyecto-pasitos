@@ -156,7 +156,7 @@ function seedDocuments(): InstitutionalDocumentRecord[] {
 
   return documents.map((document) => ({
     ...document,
-    status: "PENDING_SIGNATURE",
+    status: "PENDING",
     contentHash: sha256HexSync(document.content),
     createdAt: bootTime,
     signedAt: null,

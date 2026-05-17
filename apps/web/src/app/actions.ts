@@ -6,9 +6,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authenticate, clearSessionCookie, createSessionCookie, requireSession } from "@/lib/auth";
 import { generateCertificate } from "@/lib/certs";
-import { signDocument } from "@/lib/signatures";
 import { createSecureFile, getSecureFileAccess } from "@/lib/storage";
-import type { ActionResult, CertificateRecord, InstitutionalDocumentRecord, SecureFileRecord, SignedFileAccess } from "@/types/domain";
+import type { ActionResult, CertificateRecord, SecureFileRecord, SignedFileAccess } from "@/types/domain";
 
 const loginSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -19,10 +18,6 @@ const loginSchema = z.object({
 const certificateSchema = z.object({
   studentName: z.string().trim().min(2).max(120),
   courseName: z.string().trim().min(2).max(160),
-});
-
-const documentSignatureSchema = z.object({
-  documentId: z.string().trim().min(8).max(128),
 });
 
 const secureFileSchema = z.object({
@@ -101,25 +96,6 @@ export async function createCertificateMutation(formData: FormData): Promise<Act
 
 export async function createCertificateAction(formData: FormData): Promise<void> {
   await createCertificateMutation(formData);
-}
-
-export async function signDocumentMutation(formData: FormData): Promise<ActionResult<InstitutionalDocumentRecord>> {
-  try {
-    const parsed = documentSignatureSchema.parse({ documentId: getString(formData, "documentId") });
-    const session = await requireSession(["DIRECTOR"]);
-    const document = await signDocument(parsed.documentId, session);
-    if (document === null) {
-      return { success: false, error: "Documento no encontrado." };
-    }
-    revalidatePath("/dashboard/signatures");
-    return { success: true, data: document };
-  } catch (error) {
-    return errorResult<InstitutionalDocumentRecord>(error);
-  }
-}
-
-export async function signDocumentAction(formData: FormData): Promise<void> {
-  await signDocumentMutation(formData);
 }
 
 export async function createSecureFileMutation(formData: FormData): Promise<ActionResult<SecureFileRecord>> {

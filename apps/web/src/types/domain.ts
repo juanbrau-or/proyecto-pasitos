@@ -20,7 +20,7 @@ export interface CertificateRecord {
   pdfBase64: string;
 }
 
-export type DocumentStatus = "PENDING_SIGNATURE" | "SIGNED";
+export type DocumentStatus = "PENDING" | "SIGNED";
 
 export interface InstitutionalDocumentRecord {
   id: string;
@@ -49,7 +49,7 @@ export interface SecureFileRecord {
   updatedAt: string;
 }
 
-export type AuditAction = "READ" | "WRITE" | "DELETE";
+export type AuditAction = "READ" | "WRITE" | "DELETE" | "SIGN_DOCUMENT";
 export type AuditStatus = "SUCCESS" | "DENIED";
 
 export interface AuditLogRecord {

@@ -1,5 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { verifySessionToken } from "@/lib/session-token";
+import { NextResponse } from "next/server";
+import NextAuth from "next-auth";
+import { authRuntimeConfig } from "@/auth.config";
 import type { UserRole } from "@/types/auth";
 
 const routeRoles: Array<{ prefix: string; roles: readonly UserRole[] }> = [
@@ -8,23 +9,23 @@ const routeRoles: Array<{ prefix: string; roles: readonly UserRole[] }> = [
   { prefix: "/dashboard/files", roles: ["ADMIN", "STAFF", "DIRECTOR"] },
 ];
 
-export async function middleware(request: NextRequest) {
-  const token = request.cookies.get("pasitos_session")?.value;
-  const session = await verifySessionToken(token);
+const { auth } = NextAuth(authRuntimeConfig);
+
+export default auth((request) => {
   const loginUrl = new URL("/login", request.url);
   loginUrl.searchParams.set("next", request.nextUrl.pathname);
 
-  if (session === null) {
+  if (request.auth?.user === undefined) {
     return NextResponse.redirect(loginUrl);
   }
 
   const policy = routeRoles.find((route) => request.nextUrl.pathname.startsWith(route.prefix));
-  if (policy !== undefined && !policy.roles.includes(session.role)) {
-    return NextResponse.redirect(loginUrl);
+  if (policy !== undefined && !policy.roles.includes(request.auth.user.role)) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return NextResponse.next();
-}
+});
 
 export const config = {
   matcher: ["/dashboard/:path*"],

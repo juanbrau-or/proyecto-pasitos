@@ -108,6 +108,7 @@ AWS_ACCESS_KEY_ID="pasitos_minio"
 AWS_SECRET_ACCESS_KEY="pasitos_minio_password"
 ENCRYPTION_KEY="pasitos-local-encryption-key-032"
 PASITOS_SESSION_SECRET="pasitos-local-session-secret-change-before-production"
+AUTH_SECRET="pasitos-local-authjs-secret-change-before-production"
 ```
 
 ## Flujo De Verificacion

@@ -9,8 +9,3 @@ export interface AuthSession {
   email: string;
   expiresAt: string;
 }
-
-export interface LoginCredentials {
-  email: string;
-  password: string;
-}

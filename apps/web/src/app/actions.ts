@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { authenticate, clearSessionCookie, createSessionCookie, requireSession } from "@/lib/auth";
+import { signIn, signOut } from "@/auth";
+import { requireSession } from "@/lib/auth";
 import { createSecureFile, getSecureFileAccess } from "@/lib/storage";
 import type { ActionResult, SecureFileRecord, SignedFileAccess } from "@/types/domain";
 
@@ -31,6 +32,15 @@ function errorResult<TData>(error: unknown): ActionResult<TData> {
   };
 }
 
+function isRedirectError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("digest" in error)) {
+    return false;
+  }
+
+  const digest = (error as { digest: unknown }).digest;
+  return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT");
+}
+
 export async function loginAction(formData: FormData): Promise<void> {
   const parsed = loginSchema.safeParse({
     email: getString(formData, "email"),
@@ -42,24 +52,22 @@ export async function loginAction(formData: FormData): Promise<void> {
     redirect("/login?error=invalid");
   }
 
-  const session = await authenticate({ email: parsed.data.email, password: parsed.data.password });
-
-  if (session === null) {
+  try {
+    await signIn("credentials", {
+      email: parsed.data.email,
+      password: parsed.data.password,
+      redirectTo: parsed.data.next ?? "/dashboard",
+    });
+  } catch (error) {
+    if (isRedirectError(error)) {
+      throw error;
+    }
     redirect("/login?error=invalid");
   }
-
-  await createSessionCookie({
-    userId: session.userId,
-    role: session.role,
-    name: session.name,
-    email: session.email,
-  });
-  redirect(parsed.data.next ?? "/dashboard");
 }
 
 export async function logoutAction(): Promise<void> {
-  await clearSessionCookie();
-  redirect("/login");
+  await signOut({ redirectTo: "/login" });
 }
 
 export async function createSecureFileMutation(formData: FormData): Promise<ActionResult<SecureFileRecord>> {

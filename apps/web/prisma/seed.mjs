@@ -85,6 +85,7 @@ async function main() {
         email: user.email,
         role: user.role,
         active: true,
+        emailVerified: new Date(),
       },
       create: {
         id: user.id,
@@ -93,6 +94,7 @@ async function main() {
         role: user.role,
         passwordHash: hashPassword(user.password),
         active: true,
+        emailVerified: new Date(),
         createdAt: issueDate,
       },
     });

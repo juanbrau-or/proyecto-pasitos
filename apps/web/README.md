@@ -1,36 +1,87 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pasitos Web
 
-## Getting Started
+Aplicacion Next.js de Pasitos. Este paquete vive dentro del monorepo y debe ejecutarse con pnpm usando el filtro `web`.
 
-First, run the development server:
+## Desarrollo Local
+
+Desde la raiz del repo:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker compose up -d
+pnpm --filter web db:push
+pnpm --filter web db:seed
+pnpm --filter web dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abre:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```text
+http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Servicios Locales
 
-## Learn More
+- PostgreSQL: `localhost:5432`
+- MinIO S3 API: `http://localhost:9005`
+- MinIO Console: `http://localhost:9006`
+- Prisma Studio: `http://localhost:5555`
 
-To learn more about Next.js, take a look at the following resources:
+## Prisma
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Sincronizar schema:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+pnpm --filter web db:push
+```
 
-## Deploy on Vercel
+Cargar datos demo:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+pnpm --filter web db:seed
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Abrir Studio:
+
+```bash
+pnpm --filter web db:studio
+```
+
+## Variables
+
+Next.js lee `apps/web/.env.local`. Prisma CLI lee `apps/web/.env`.
+
+Para desarrollo local ambos deben contener:
+
+```env
+DATABASE_URL="postgresql://pasitos:pasitos_local_password@localhost:5432/pasitos?schema=public"
+S3_ENDPOINT="http://localhost:9005"
+S3_REGION="us-east-1"
+S3_BUCKET_NAME="pasitos-private-files"
+S3_FORCE_PATH_STYLE="true"
+AWS_ACCESS_KEY_ID="pasitos_minio"
+AWS_SECRET_ACCESS_KEY="pasitos_minio_password"
+ENCRYPTION_KEY="pasitos-local-encryption-key-032"
+PASITOS_SESSION_SECRET="pasitos-local-session-secret-change-before-production"
+```
+
+## Usuarios Demo
+
+```text
+admin@pasitos.local / pasitos-admin
+staff@pasitos.local / pasitos-staff
+directora@pasitos.local / pasitos-director
+```
+
+## Validacion Manual
+
+- Certificados: `/dashboard/certificates`
+- Firma directiva: `/dashboard/signatures`
+- Expedientes cifrados: `/dashboard/files`
+- Verificacion publica demo: `/verify/cert_demo_pasitos`
+
+## Checks
+
+```bash
+pnpm --filter web lint
+pnpm --filter web build
+```

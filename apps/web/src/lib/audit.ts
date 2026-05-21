@@ -1,22 +1,51 @@
-import "server-only";
+import { prisma } from "@/lib/db/prisma";
+import { randomId } from "@/lib/hash";
+import type { Role } from "@/lib/rbac";
+import type { AuditStatus } from "@/types/domain";
 
-import { auditLogsRepository } from "@/lib/db/repositories";
-import type { AuthSession } from "@/types/auth";
-import type { AuditAction, AuditLogRecord, AuditStatus } from "@/types/domain";
+export type AuditAction =
+  | "AUTH_LOGIN"
+  | "AUTH_LOGOUT"
+  | "CERTIFICATE_ISSUE"
+  | "CERTIFICATE_BATCH_ISSUE"
+  | "CERTIFICATE_VERIFY"
+  | "CERTIFICATE_PDF_DOWNLOAD"
+  | "DOCUMENT_CREATE"
+  | "DOCUMENT_SIGN"
+  | "DOCUMENT_REJECT"
+  | "SECURE_FILE_UPLOAD"
+  | "SECURE_FILE_PREVIEW"
+  | "SECURE_FILE_DOWNLOAD"
+  | "SECURE_FILE_METADATA_READ"
+  | "ANALYTICS_READ"
+  | "AUDIT_READ"
+  | "PERMISSION_DENIED";
 
-export async function recordAuditLog(input: {
-  session: AuthSession;
+export interface AuditActor {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export async function recordAudit(input: {
+  actor?: AuditActor | null;
   action: AuditAction;
-  resourceId: string;
+  resourceType: string;
+  resourceId?: string | null;
   status: AuditStatus;
-}): Promise<AuditLogRecord> {
-  return auditLogsRepository.create({
-    id: crypto.randomUUID(),
-    timestamp: new Date().toISOString(),
-    userId: input.session.userId,
-    userRole: input.session.role,
-    action: input.action,
-    resourceId: input.resourceId,
-    status: input.status,
+  detail?: string;
+}): Promise<void> {
+  await prisma.auditLog.create({
+    data: {
+      id: randomId("audit"),
+      userId: input.actor?.id ?? null,
+      userName: input.actor?.name ?? null,
+      userRole: input.actor?.role ?? null,
+      action: input.action,
+      resourceType: input.resourceType,
+      resourceId: input.resourceId ?? null,
+      status: input.status,
+      detail: input.detail ?? null,
+    },
   });
 }

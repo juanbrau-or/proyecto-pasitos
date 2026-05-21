@@ -1,90 +1,95 @@
-import Link from "next/link";
-import { Award, FileSignature, FolderLock, ShieldCheck } from "lucide-react";
-import { auditLogsRepository, certificatesRepository, documentsRepository, secureFilesRepository } from "@/lib/db/repositories";
-import { requireSession } from "@/lib/auth";
+import { Activity, AlertTriangle, FileArchive, ScrollText, Stamp } from "lucide-react";
+import { StatusPill } from "@/components/ui/status-pill";
+import { getDashboardMetrics, getRecentActivity } from "@/lib/analytics";
+import { requirePagePermission } from "@/lib/auth";
+import { formatDateTime } from "@/lib/format";
 
-interface DashboardPageProps {
-  searchParams: Promise<{
-    access?: string;
-  }>;
-}
-
-export default async function DashboardPage({ searchParams }: DashboardPageProps) {
-  const session = await requireSession();
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ denied?: string }>;
+}) {
+  await requirePagePermission("VIEW_SUMMARY");
   const params = await searchParams;
-  const [certificates, documents, files, logs] = await Promise.all([
-    certificatesRepository.findMany(),
-    documentsRepository.findMany(),
-    secureFilesRepository.findMany(),
-    auditLogsRepository.findMany(),
-  ]);
-
-  const metrics = [
-    { label: "Certificados", value: certificates.length, href: "/dashboard/certificates", icon: Award },
-    {
-      label: "Pendientes de firma",
-      value: documents.filter((document) => document.status === "PENDING").length,
-      href: "/dashboard/signatures",
-      icon: FileSignature,
-    },
-    { label: "Expedientes cifrados", value: files.length, href: "/dashboard/files", icon: FolderLock },
-    { label: "Eventos auditados", value: logs.length, href: "/dashboard/files", icon: ShieldCheck },
-  ];
+  const [metrics, activity] = await Promise.all([getDashboardMetrics(), getRecentActivity(8)]);
 
   return (
-    <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-stone-950">Resumen operativo</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Sesion activa para {session.name}. Los accesos se restringen por rol desde middleware y servidor.
-        </p>
-      </div>
-      {params.access === "denied" ? (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Acceso denegado. Tu rol no tiene permiso para consultar esa seccion.
+    <>
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Resumen operativo</p>
+          <h1 className="page-title">Panel interno</h1>
+          <p className="page-description">Vista rapida de certificados, expedientes, documentos y eventos relevantes.</p>
+        </div>
+      </header>
+
+      {params.denied ? (
+        <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c" }}>
+          La accion solicitada no esta disponible para tu rol.
         </div>
       ) : null}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((metric) => {
-          const Icon = metric.icon;
-          return (
-            <Link key={metric.label} href={metric.href} className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm transition hover:border-emerald-300">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-stone-600">{metric.label}</p>
-                <Icon className="h-5 w-5 text-emerald-800" />
-              </div>
-              <p className="mt-3 text-3xl font-semibold text-stone-950">{metric.value}</p>
-            </Link>
-          );
-        })}
-      </div>
-      <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-semibold">Ultimos eventos de auditoria</h2>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[620px] text-left text-sm">
-            <thead className="border-b border-stone-200 text-xs uppercase text-stone-500">
-              <tr>
-                <th className="py-2 pr-3">Fecha</th>
-                <th className="py-2 pr-3">Usuario</th>
-                <th className="py-2 pr-3">Accion</th>
-                <th className="py-2 pr-3">Recurso</th>
-                <th className="py-2 pr-3">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.toReversed().slice(0, 8).map((log) => (
-                <tr key={log.id} className="border-b border-stone-100">
-                  <td className="py-2 pr-3 text-stone-600">{new Date(log.timestamp).toLocaleString("es-MX")}</td>
-                  <td className="py-2 pr-3">{log.userRole}</td>
-                  <td className="py-2 pr-3">{log.action}</td>
-                  <td className="py-2 pr-3 font-mono text-xs">{log.resourceId}</td>
-                  <td className="py-2 pr-3">{log.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+      <section className="grid grid-3">
+        <div className="card metric-card">
+          <Stamp color="var(--purple-dark)" />
+          <div>
+            <p className="metric-label">Certificados emitidos</p>
+            <p className="metric-value">{metrics.certificates}</p>
+          </div>
+        </div>
+        <div className="card metric-card">
+          <FileArchive color="var(--blue)" />
+          <div>
+            <p className="metric-label">Expedientes cifrados</p>
+            <p className="metric-value">{metrics.secureFiles}</p>
+          </div>
+        </div>
+        <div className="card metric-card">
+          <ScrollText color="var(--pink)" />
+          <div>
+            <p className="metric-label">Documentos pendientes</p>
+            <p className="metric-value">{metrics.pendingDocuments}</p>
+          </div>
         </div>
       </section>
-    </section>
+
+      <section className="grid grid-2" style={{ marginTop: 18 }}>
+        <div className="card">
+          <h2 className="section-title">Estado general</h2>
+          <div className="grid">
+            <p><strong>{metrics.activeCertificates}</strong> certificados vigentes</p>
+            <p><strong>{metrics.expiredCertificates}</strong> certificados vencidos</p>
+            <p><strong>{metrics.signedDocuments}</strong> documentos firmados</p>
+            <p><strong>{metrics.rejectedDocuments}</strong> documentos rechazados</p>
+          </div>
+        </div>
+
+        <div className="card">
+          <h2 className="section-title">Auditoria reciente</h2>
+          <div className="grid">
+            {activity.length === 0 ? <p className="page-description">Aun no hay actividad registrada.</p> : null}
+            {activity.map((event) => (
+              <div key={event.id} className="button-row" style={{ justifyContent: "space-between", borderBottom: "1px solid var(--line)", paddingBottom: 10 }}>
+                <div>
+                  <p style={{ margin: 0, fontWeight: 800 }}>{event.action}</p>
+                  <p className="page-description" style={{ margin: 0 }}>{formatDateTime(event.timestamp)}</p>
+                </div>
+                <StatusPill value={event.status}>{event.status}</StatusPill>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {metrics.auditDenied > 0 ? (
+        <div className="notice" style={{ marginTop: 18 }}>
+          <AlertTriangle size={16} /> Se han registrado {metrics.auditDenied} eventos denegados. ADMIN puede revisarlos en Auditoria.
+        </div>
+      ) : (
+        <div className="notice" style={{ marginTop: 18 }}>
+          <Activity size={16} /> Operacion sin denegaciones registradas en la auditoria demo.
+        </div>
+      )}
+    </>
   );
 }

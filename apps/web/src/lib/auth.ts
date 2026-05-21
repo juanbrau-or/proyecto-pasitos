@@ -1,59 +1,78 @@
-import "server-only";
-
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
-import type { AuthSession, UserRole } from "@/types/auth";
-import type { UserRecord } from "@/types/domain";
+import { prisma } from "@/lib/db/prisma";
+import { can, isRole, type Permission, type Role } from "@/lib/rbac";
+import { getSessionPayload } from "@/lib/session";
+import { recordAudit } from "@/lib/audit";
 
-export class AuthorizationError extends Error {
-  constructor(message: string) {
+export interface CurrentUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+}
+
+export class PermissionError extends Error {
+  constructor(message = "No tienes permisos para realizar esta accion.") {
     super(message);
-    this.name = "AuthorizationError";
+    this.name = "PermissionError";
   }
 }
 
-export async function getCurrentSession(): Promise<AuthSession | null> {
-  const session = await auth();
-  if (session?.user === undefined || session.user.email === null || session.user.email === undefined) {
-    return null;
-  }
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const session = await getSessionPayload();
+  if (!session) return null;
 
-  return {
-    userId: session.user.id,
-    role: session.user.role,
-    name: session.user.name ?? "Usuario Pasitos",
-    email: session.user.email,
-    expiresAt: session.expires,
-  };
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { id: true, name: true, email: true, role: true, active: true },
+  });
+
+  if (!user?.active || !isRole(user.role)) return null;
+  return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
-export async function requireSession(allowedRoles?: readonly UserRole[]): Promise<AuthSession> {
-  const session = await getCurrentSession();
-  if (session === null) {
-    redirect("/login");
-  }
-
-  if (allowedRoles !== undefined && !allowedRoles.includes(session.role)) {
-    redirect("/login");
-  }
-
-  return session;
+export async function requireUser(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  return user;
 }
 
-export function assertApiRole(session: AuthSession | null, allowedRoles: readonly UserRole[]): AuthSession {
-  if (session === null || !allowedRoles.includes(session.role)) {
-    throw new AuthorizationError("No cuentas con permisos para realizar esta accion.");
+export async function requirePermission(
+  permission: Permission,
+  options?: { resourceType?: string; resourceId?: string | null; detail?: string },
+): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) {
+    await recordAudit({
+      actor: null,
+      action: "PERMISSION_DENIED",
+      resourceType: options?.resourceType ?? "system",
+      resourceId: options?.resourceId ?? null,
+      status: "DENIED",
+      detail: options?.detail ?? `Missing session for ${permission}`,
+    });
+    throw new PermissionError("Debes iniciar sesion.");
   }
-  return session;
+
+  if (!can(user.role, permission)) {
+    await recordAudit({
+      actor: user,
+      action: "PERMISSION_DENIED",
+      resourceType: options?.resourceType ?? "system",
+      resourceId: options?.resourceId ?? null,
+      status: "DENIED",
+      detail: options?.detail ?? `Denied permission ${permission}`,
+    });
+    throw new PermissionError();
+  }
+
+  return user;
 }
 
-export function redactUser(user: UserRecord): Omit<UserRecord, "passwordHash"> {
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    active: user.active,
-    createdAt: user.createdAt,
-  };
+export async function requirePagePermission(permission: Permission): Promise<CurrentUser> {
+  try {
+    return await requirePermission(permission, { resourceType: "page", detail: `Open page requiring ${permission}` });
+  } catch {
+    redirect("/dashboard?denied=1");
+  }
 }

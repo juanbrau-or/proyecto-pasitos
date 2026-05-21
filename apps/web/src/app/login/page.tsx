@@ -1,74 +1,54 @@
-import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
-import { loginAction } from "@/app/actions";
+import { loginAction } from "@/app/actions/auth";
+import { getCurrentUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
-interface LoginPageProps {
-  searchParams: Promise<{
-    error?: string;
-    next?: string;
-  }>;
-}
-
-export default async function LoginPage({ searchParams }: LoginPageProps) {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; next?: string }>;
+}) {
+  const user = await getCurrentUser();
+  if (user) redirect("/dashboard");
   const params = await searchParams;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-stone-50 px-6 py-12 text-stone-950">
-      <section className="w-full max-w-md rounded-lg border border-stone-200 bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-md bg-emerald-900 text-white">
-            <ShieldCheck className="h-5 w-5" />
+    <main className="login-shell">
+      <section className="card login-card">
+        <div className="brand-block" style={{ color: "var(--ink)", marginBottom: 22 }}>
+          <div className="brand-mark" style={{ background: "var(--surface-soft)", color: "var(--purple-dark)" }}>
+            <ShieldCheck size={24} />
           </div>
           <div>
-            <h1 className="text-xl font-semibold">Acceso Pasitos</h1>
-            <p className="text-sm text-stone-500">Panel administrativo seguro</p>
+            <p className="brand-title">Pasitos</p>
+            <p className="brand-subtitle" style={{ color: "var(--muted)" }}>Acceso interno seguro</p>
           </div>
         </div>
 
-        {params.error === "invalid" ? (
-          <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            Credenciales invalidas o usuario inactivo.
-          </p>
-        ) : null}
+        <p className="eyebrow">Plataforma administrativa</p>
+        <h1 className="page-title">Iniciar sesion</h1>
+        <p className="page-description">Usa una cuenta interna para operar certificados, documentos y expedientes.</p>
 
-        <form action={loginAction} className="space-y-4">
+        {params.error ? <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c" }}>Credenciales invalidas o usuario inactivo.</div> : null}
+
+        <form action={loginAction} className="form-grid" style={{ marginTop: 22 }}>
           <input type="hidden" name="next" value={params.next ?? "/dashboard"} />
-          <label className="block">
-            <span className="text-sm font-medium text-stone-700">Correo</span>
-            <input
-              name="email"
-              type="email"
-              defaultValue="admin@pasitos.local"
-              className="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-              required
-            />
-          </label>
-          <label className="block">
-            <span className="text-sm font-medium text-stone-700">Contrasena</span>
-            <input
-              name="password"
-              type="password"
-              defaultValue="pasitos-admin"
-              className="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-              required
-            />
-          </label>
-          <button
-            type="submit"
-            className="w-full rounded-md bg-emerald-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
-          >
-            Entrar
-          </button>
+          <div className="field">
+            <label htmlFor="email">Correo</label>
+            <input id="email" name="email" type="email" autoComplete="email" required placeholder="admin@pasitos.local" />
+          </div>
+          <div className="field">
+            <label htmlFor="password">Contrasena</label>
+            <input id="password" name="password" type="password" autoComplete="current-password" required placeholder="Pasitos2026!" />
+          </div>
+          <button className="button" type="submit">Entrar</button>
         </form>
 
-        <div className="mt-5 space-y-1 rounded-md bg-stone-100 p-3 text-xs text-stone-600">
-          <p>ADMIN: admin@pasitos.local / pasitos-admin</p>
-          <p>STAFF: staff@pasitos.local / pasitos-staff</p>
-          <p>DIRECTOR: directora@pasitos.local / pasitos-director</p>
+        <div className="card" style={{ marginTop: 18, boxShadow: "none", background: "var(--surface-soft)" }}>
+          <p style={{ margin: "0 0 8px", fontWeight: 800 }}>Usuarios demo</p>
+          <p className="page-description" style={{ margin: 0 }}>admin@pasitos.local, staff@pasitos.local o lector@pasitos.local</p>
+          <p className="page-description" style={{ marginTop: 4 }}>Contrasena: Pasitos2026!</p>
         </div>
-        <Link href="/" className="mt-5 inline-block text-sm font-medium text-emerald-800 hover:text-emerald-700">
-          Volver al inicio
-        </Link>
       </section>
     </main>
   );

@@ -1,107 +1,106 @@
+import { Download, Eye, Upload } from "lucide-react";
 import Link from "next/link";
-import { Eye, FolderLock, LockKeyhole } from "lucide-react";
-import { createSecureFileAction } from "@/app/actions";
-import { requireSession } from "@/lib/auth";
-import { auditLogsRepository, secureFilesRepository } from "@/lib/db/repositories";
-import { getSecureFileAccess } from "@/lib/storage";
+import { uploadSecureFileAction } from "@/app/actions/secure-files";
+import { requirePagePermission } from "@/lib/auth";
+import { prisma } from "@/lib/db/prisma";
+import { formatBytes, formatDateTime } from "@/lib/format";
+import { can } from "@/lib/rbac";
+import { canPreviewMime } from "@/lib/secure-files";
+import { truncateMiddle } from "@/lib/hash";
 
-interface FilesPageProps {
-  searchParams: Promise<{
-    preview?: string;
-  }>;
-}
-
-export default async function FilesPage({ searchParams }: FilesPageProps) {
-  const session = await requireSession(["ADMIN", "STAFF", "DIRECTOR"]);
+export default async function FilesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ preview?: string; uploaded?: string }>;
+}) {
+  const user = await requirePagePermission("VIEW_FILE_METADATA");
   const params = await searchParams;
-  const [files, logs] = await Promise.all([secureFilesRepository.findMany(), auditLogsRepository.findMany()]);
-  const preview = params.preview === undefined ? null : await getSecureFileAccess(params.preview, session);
+  const files = await prisma.secureFile.findMany({ orderBy: { createdAt: "desc" }, take: 80 });
+  const previewFile = params.preview ? files.find((file) => file.id === params.preview) : null;
+  const canUpload = can(user.role, "UPLOAD_FILE");
+  const canPreview = can(user.role, "PREVIEW_FILE");
+  const canDownload = can(user.role, "DOWNLOAD_FILE");
 
   return (
-    <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Expedientes seguros</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Los datos se cifran con AES-256-GCM en reposo y cada lectura o escritura queda auditada.
-        </p>
-      </div>
-      <form action={createSecureFileAction} className="grid gap-4 rounded-lg border border-stone-200 bg-white p-5 shadow-sm lg:grid-cols-[1fr_1fr]">
-        <label className="block">
-          <span className="text-sm font-medium text-stone-700">Beneficiario</span>
-          <input name="beneficiaryName" className="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" required />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium text-stone-700">Nombre de archivo</span>
-          <input name="fileName" placeholder="historial.txt" className="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" required />
-        </label>
-        <label className="block lg:col-span-2">
-          <span className="text-sm font-medium text-stone-700">Contenido sensible</span>
-          <textarea name="content" rows={4} className="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" required />
-        </label>
-        <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-md bg-emerald-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800 lg:w-fit">
-          <LockKeyhole className="h-4 w-4" />
-          Cifrar y guardar
-        </button>
-      </form>
-      {preview !== null ? (
-        <section className="rounded-lg border border-emerald-200 bg-emerald-50 p-5">
-          <h2 className="text-base font-semibold text-emerald-950">Acceso firmado: {preview.record.fileName}</h2>
-          {preview.signedUrl === null ? (
-            <p className="mt-3 rounded-md bg-white p-4 text-sm text-stone-700">
-              El archivo existe en la base de datos, pero el almacenamiento S3 no esta configurado o no respondio.
-            </p>
-          ) : (
-            <div className="mt-3 rounded-md bg-white p-4">
-              <a href={preview.signedUrl} className="text-sm font-semibold text-emerald-800 hover:text-emerald-700">
-                Abrir URL firmada privada
-              </a>
-              <p className="mt-2 text-xs text-stone-500">
-                Expira el {preview.expiresAt === null ? "" : new Date(preview.expiresAt).toLocaleString("es-MX")}
-              </p>
-            </div>
-          )}
-        </section>
-      ) : null}
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <section className="rounded-lg border border-stone-200 bg-white shadow-sm">
-          <div className="flex items-center gap-2 border-b border-stone-200 px-4 py-3">
-            <FolderLock className="h-5 w-5 text-emerald-800" />
-            <h2 className="font-semibold">Archivos cifrados</h2>
-          </div>
-          <div className="divide-y divide-stone-100">
-            {files.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-stone-500">Aun no hay expedientes cifrados.</p>
-            ) : (
-              files.toReversed().map((file) => (
-                <div key={file.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="font-medium">{file.fileName}</p>
-                    <p className="text-sm text-stone-500">{file.beneficiaryName}</p>
-                  </div>
-                  <Link href={`/dashboard/files?preview=${file.id}`} className="inline-flex items-center gap-2 rounded-md border border-stone-200 px-3 py-2 text-sm font-medium hover:bg-stone-50">
-                    <Eye className="h-4 w-4" />
-                    Leer
-                  </Link>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-        <section className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
-          <h2 className="font-semibold">Auditoria reciente</h2>
-          <div className="mt-3 space-y-3">
-            {logs.toReversed().slice(0, 10).map((log) => (
-              <div key={log.id} className="border-b border-stone-100 pb-3 text-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-medium">{log.action}</span>
-                  <span className="text-xs text-stone-500">{log.status}</span>
-                </div>
-                <p className="mt-1 break-all font-mono text-xs text-stone-500">{log.resourceId}</p>
+    <>
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Expedientes seguros</p>
+          <h1 className="page-title">Archivos cifrados</h1>
+          <p className="page-description">Los archivos se almacenan cifrados con AES-256-GCM. Solo ADMIN y STAFF pueden recuperar contenido desencriptado.</p>
+        </div>
+      </header>
+
+      {params.uploaded ? <div className="notice">Expediente cifrado y almacenado correctamente.</div> : null}
+
+      <section className="grid grid-2" style={{ marginBottom: 18 }}>
+        {canUpload ? (
+          <div className="card">
+            <h2 className="section-title">Subir expediente</h2>
+            <form action={uploadSecureFileAction} className="form-grid">
+              <div className="field">
+                <label htmlFor="subjectName">Persona o asunto</label>
+                <input id="subjectName" name="subjectName" required />
               </div>
-            ))}
+              <div className="field">
+                <label htmlFor="description">Descripcion</label>
+                <textarea id="description" name="description" />
+              </div>
+              <div className="field">
+                <label htmlFor="file">Archivo</label>
+                <input id="file" name="file" type="file" required />
+              </div>
+              <button className="button" type="submit"><Upload size={17} /> Cifrar y subir</button>
+            </form>
           </div>
-        </section>
-      </div>
-    </section>
+        ) : null}
+
+        <div className="card">
+          <h2 className="section-title">Preview autorizado</h2>
+          {previewFile && canPreview && canPreviewMime(previewFile.mimeType) ? (
+            <iframe className="preview-frame" src={`/api/secure-files/${previewFile.id}/preview`} title={`Preview ${previewFile.originalName}`} />
+          ) : (
+            <p className="page-description">Selecciona un expediente compatible. LECTOR solo ve metadatos.</p>
+          )}
+        </div>
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">Expedientes registrados</h2>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Asunto</th>
+                <th>Archivo</th>
+                <th>Metadatos</th>
+                <th>Huella</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {files.map((file) => (
+                <tr key={file.id}>
+                  <td>
+                    <strong>{file.subjectName}</strong>
+                    <p className="page-description" style={{ margin: "4px 0 0" }}>{file.description ?? "Sin descripcion"}</p>
+                  </td>
+                  <td>{file.originalName}<br /><span className="page-description">{file.mimeType}</span></td>
+                  <td>{formatBytes(file.byteSize)}<br />{formatDateTime(file.createdAt)}</td>
+                  <td className="hash">{truncateMiddle(file.contentHash)}</td>
+                  <td>
+                    <div className="button-row">
+                      {canPreview && canPreviewMime(file.mimeType) ? <Link className="secondary-button" href={`/dashboard/files?preview=${file.id}`}><Eye size={15} /> Preview</Link> : null}
+                      {canDownload ? <Link className="button" href={`/api/secure-files/${file.id}/download`}><Download size={15} /> Descargar</Link> : null}
+                      {!canPreview && !canDownload ? <span className="page-description">Solo metadatos</span> : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
   );
 }

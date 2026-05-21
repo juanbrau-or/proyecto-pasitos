@@ -1,48 +1,34 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getCurrentSession } from "@/lib/auth";
-import { generateCertificatePdf, getCertificatePdfDownload } from "@/lib/certificates";
-import { certificatesRepository } from "@/lib/db/repositories";
+import { ensureCertificatePdf } from "@/lib/certificates";
+import { prisma } from "@/lib/db/prisma";
+import { recordAudit } from "@/lib/audit";
+import { getCurrentUser } from "@/lib/auth";
 
-interface CertificatePdfRouteContext {
-  params: Promise<{
-    id: string;
-  }>;
-}
-
-export async function GET(_request: NextRequest, context: CertificatePdfRouteContext) {
-  const session = await getCurrentSession();
-  if (session === null || !["ADMIN", "STAFF", "DIRECTOR"].includes(session.role)) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  }
-
+export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const signedDownload = await getCertificatePdfDownload(id);
-  if (signedDownload !== null) {
-    return NextResponse.redirect(signedDownload.url);
+  const certificate = await prisma.certificate.findUnique({ where: { id } });
+  if (!certificate) {
+    return NextResponse.json({ error: "Certificate not found" }, { status: 404 });
   }
 
-  const certificate = await certificatesRepository.findById(id);
-  if (certificate === null) {
-    return NextResponse.json({ error: "Certificado no encontrado" }, { status: 404 });
-  }
+  const pdf = await ensureCertificatePdf(id);
+  if (!pdf) return NextResponse.json({ error: "PDF not available" }, { status: 404 });
 
-  const pdfBytes =
-    certificate.pdfBase64.trim() === ""
-      ? await generateCertificatePdf({
-          id: certificate.id,
-          studentName: certificate.studentName,
-          course: certificate.course,
-          issueDate: new Date(certificate.issueDate),
-        })
-      : Buffer.from(certificate.pdfBase64, "base64");
+  const actor = await getCurrentUser();
+  await recordAudit({
+    actor,
+    action: "CERTIFICATE_PDF_DOWNLOAD",
+    resourceType: "certificate",
+    resourceId: id,
+    status: "SUCCESS",
+    detail: actor ? "Authenticated PDF download" : "Public PDF download from verification flow",
+  });
 
-  const responseBody = new ArrayBuffer(pdfBytes.byteLength);
-  new Uint8Array(responseBody).set(pdfBytes);
-
-  return new NextResponse(responseBody, {
+  return new NextResponse(new Uint8Array(pdf), {
     headers: {
       "content-type": "application/pdf",
-      "content-disposition": `inline; filename="pasitos-certificado-${id}.pdf"`,
+      "content-disposition": `attachment; filename="pasitos-certificado-${id}.pdf"`,
+      "cache-control": "private, max-age=60",
     },
   });
 }

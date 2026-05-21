@@ -3,145 +3,102 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
-enum UserRole {
-  ADMIN
-  STAFF
-  DIRECTOR
-}
-
-enum DocumentStatus {
-  PENDING
-  SIGNED
-}
-
-enum DocumentType {
-  AGREEMENT
-  LETTER
-}
-
-enum AuditAction {
-  READ
-  WRITE
-  DELETE
-  SIGN_DOCUMENT
-  CREATE_CERTIFICATE
-}
-
-enum AuditStatus {
-  SUCCESS
-  DENIED
-}
-
 model User {
-  id           String   @id @default(uuid())
+  id           String   @id
   name         String
   email        String   @unique
-  emailVerified DateTime?
-  image        String?
   passwordHash String
-  role         UserRole
+  role         String
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
-  accounts     Account[]
-  sessions     Session[]
+  updatedAt    DateTime @updatedAt
 
   @@map("users")
 }
 
-model Account {
-  userId            String
-  type              String
-  provider          String
-  providerAccountId String
-  refresh_token     String?
-  access_token      String?
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?
-  session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([provider, providerAccountId])
-  @@map("accounts")
-}
-
-model Session {
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("sessions")
-}
-
-model VerificationToken {
-  identifier String
-  token      String
-  expires    DateTime
-
-  @@id([identifier, token])
-  @@map("verification_tokens")
-}
-
 model Certificate {
-  id             String   @id @default(uuid())
-  studentName    String
-  course         String
-  issueDate      DateTime @default(now())
-  qrCodeUrl      String
-  pdfBase64      String   @default("")
-  pdfStorageKey  String?
-  issuedByUserId String
+  id                 String    @id
+  studentName        String
+  course             String
+  issueDate          DateTime
+  expiresAt          DateTime?
+  contentHash        String
+  signature          String
+  signatureAlgorithm String
+  signingKeyId       String?
+  signedByUserId     String
+  signedAt           DateTime
+  issuedByUserId     String
+  pdfStorageKey      String
+  qrCodeUrl          String
+  revokedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
+  @@index([studentName])
+  @@index([course])
   @@map("certificates")
 }
 
 model Document {
-  id                 String         @id @default(uuid())
+  id                 String    @id
   title              String
-  documentType       DocumentType
-  status             DocumentStatus @default(PENDING)
   content            String
+  status             String
   contentHash        String
-  signatureHash      String?
-  signedByDirectorId String?
+  signature          String?
+  signatureAlgorithm String?
+  signingKeyId       String?
+  signedByUserId     String?
   signedAt           DateTime?
-  createdAt          DateTime       @default(now())
+  rejectedByUserId   String?
+  rejectedAt         DateTime?
+  rejectionReason    String?
+  createdByUserId    String
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
+  @@index([status])
   @@map("documents")
 }
 
 model SecureFile {
-  id                      String   @id @default(uuid())
-  beneficiaryName         String
-  fileName                String
-  mimeType                String
-  storageKey              String
-  encryptedMetadataBase64 String
-  ivBase64                String
-  authTagBase64           String
-  createdByUserId         String
-  createdAt               DateTime @default(now())
-  updatedAt               DateTime @updatedAt
+  id              String   @id
+  subjectName     String
+  description     String?
+  originalName    String
+  mimeType        String
+  byteSize        Int
+  storageKey      String
+  ivBase64        String
+  authTagBase64   String
+  contentHash     String
+  createdByUserId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
+  @@index([subjectName])
   @@map("secure_files")
 }
 
 model AuditLog {
-  id         String      @id @default(uuid())
-  timestamp  DateTime    @default(now())
-  userId     String
-  userRole   UserRole
-  action     AuditAction
-  resourceId String
-  status     AuditStatus
+  id           String   @id
+  timestamp    DateTime @default(now())
+  userId       String?
+  userName     String?
+  userRole     String?
+  action       String
+  resourceType String
+  resourceId   String?
+  status       String
+  detail       String?
 
+  @@index([timestamp])
+  @@index([action])
+  @@index([status])
   @@map("audit_logs")
 }

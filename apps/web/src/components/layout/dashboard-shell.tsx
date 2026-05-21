@@ -1,65 +1,58 @@
+import { BarChart3, ClipboardSignature, FileArchive, Gauge, LogOut, ScrollText, ShieldCheck, Stamp } from "lucide-react";
 import Link from "next/link";
-import { Award, BarChart3, FileSignature, FolderLock, LayoutDashboard, LogOut } from "lucide-react";
-import { logoutAction } from "@/app/actions";
-import type { AuthSession } from "@/types/auth";
+import { logoutAction } from "@/app/actions/auth";
+import { can, navItems, roleLabels } from "@/lib/rbac";
+import type { CurrentUser } from "@/lib/auth";
 
-const navigation = [
-  { href: "/dashboard", label: "Resumen", icon: LayoutDashboard },
-  { href: "/dashboard/analytics", label: "Analitica", icon: BarChart3 },
-  { href: "/dashboard/certificates", label: "Certificados", icon: Award },
-  { href: "/dashboard/signatures", label: "Firmas", icon: FileSignature },
-  { href: "/dashboard/files", label: "Expedientes", icon: FolderLock },
-];
+const icons: Record<string, React.ReactNode> = {
+  Resumen: <Gauge size={18} />,
+  Certificados: <Stamp size={18} />,
+  Documentos: <ClipboardSignature size={18} />,
+  Expedientes: <FileArchive size={18} />,
+  Analitica: <BarChart3 size={18} />,
+  Auditoria: <ScrollText size={18} />,
+};
 
-export function DashboardShell({
-  session,
-  children,
-}: Readonly<{
-  session: AuthSession;
-  children: React.ReactNode;
-}>) {
+export function DashboardShell({ user, children }: { user: CurrentUser; children: React.ReactNode }) {
+  const visibleItems = navItems.filter((item) => can(user.role, item.permission));
+
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-950">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <Link href="/dashboard" className="text-lg font-semibold text-emerald-900">
-            Pasitos
-          </Link>
-          <div className="flex items-center gap-4">
-            <div className="text-right text-sm">
-              <p className="font-medium text-stone-900">{session.name}</p>
-              <p className="text-stone-500">{session.role}</p>
-            </div>
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-stone-200 text-stone-600 transition hover:bg-stone-100"
-                aria-label="Cerrar sesion"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            </form>
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand-block">
+          <div className="brand-mark"><ShieldCheck size={22} /></div>
+          <div>
+            <p className="brand-title">Pasitos</p>
+            <p className="brand-subtitle">Plataforma interna</p>
           </div>
         </div>
-      </header>
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-6 py-6 md:grid-cols-[220px_1fr]">
-        <nav className="flex gap-2 overflow-x-auto md:flex-col">
-          {navigation.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-stone-700 transition hover:bg-white hover:text-emerald-900"
-              >
-                <Icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            );
-          })}
+
+        <nav className="nav-list" aria-label="Navegacion principal">
+          {visibleItems.map((item) => (
+            <Link className="nav-link" href={item.href} key={item.href}>
+              {icons[item.label]}
+              <span>{item.label}</span>
+            </Link>
+          ))}
+          <Link className="nav-link public-link" href="/verify">
+            <ShieldCheck size={18} />
+            <span>Verificacion publica</span>
+          </Link>
         </nav>
-        <main>{children}</main>
-      </div>
+
+        <div className="sidebar-footer">
+          <div>
+            <p className="user-name">{user.name}</p>
+            <p className="user-role">{roleLabels[user.role]}</p>
+          </div>
+          <form action={logoutAction}>
+            <button className="icon-button" type="submit" title="Cerrar sesion" aria-label="Cerrar sesion">
+              <LogOut size={18} />
+            </button>
+          </form>
+        </div>
+      </aside>
+      <main className="main-panel">{children}</main>
     </div>
   );
 }

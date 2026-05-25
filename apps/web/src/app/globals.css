@@ -256,6 +256,15 @@ select {
   align-items: center;
 }
 
+.button-row select {
+  min-height: 42px;
+  border: 1px solid #d9cceb;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 9px 10px;
+}
+
 .button,
 .secondary-button,
 .danger-button {
@@ -349,6 +358,35 @@ select {
   padding: 24px;
 }
 
+.home-shell {
+  min-height: 100vh;
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  display: grid;
+  align-content: center;
+  gap: 28px;
+  padding: 42px 0;
+}
+
+.home-hero {
+  display: grid;
+  gap: 28px;
+}
+
+.home-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.home-card {
+  min-height: 290px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+}
+
 .login-card,
 .verify-card {
   width: min(100%, 520px);
@@ -381,7 +419,8 @@ select {
   }
 
   .grid-2,
-  .grid-3 {
+  .grid-3,
+  .home-actions {
     grid-template-columns: 1fr;
   }
 

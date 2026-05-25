@@ -20,7 +20,8 @@ La app web implementa:
 - Prisma como capa de persistencia;
 - generacion de PDFs con `pdf-lib`;
 - QR de verificacion con `qrcode`;
-- cifrado AES-256-GCM para expedientes.
+- cifrado AES-256-GCM para expedientes;
+- carpetas internas para organizar expedientes cifrados.
 
 ## Servicio de firma
 
@@ -46,3 +47,9 @@ DATABASE_URL="file:./dev.db"
 ```
 
 El schema esta en `apps/web/prisma/schema.prisma`.
+
+Los modelos principales para este cambio son:
+
+- `Certificate`, con estados `PENDING_SIGNATURE`, `SIGNED`, `REVOKED` y `DELETED` por soft delete.
+- `SecureFolder`, para carpetas de expedientes.
+- `SecureFile`, relacionado con `SecureFolder` y con soft delete auditado.

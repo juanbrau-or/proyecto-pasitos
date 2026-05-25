@@ -8,7 +8,7 @@ import { truncateMiddle } from "@/lib/hash";
 
 export default async function VerifyResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const certificate = await prisma.certificate.findUnique({ where: { id } });
+  const certificate = await prisma.certificate.findFirst({ where: { id, deletedAt: null } });
 
   if (!certificate) {
     return (
@@ -27,12 +27,27 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
 
   const status = certificateStatus(certificate);
   let cryptoStatus = "No verificada en vivo";
-  try {
-    const verification = await verifyCertificateCryptography(certificate.id);
-    cryptoStatus = verification.found && verification.valid ? "Firma GPG valida" : "Firma GPG no valida";
-  } catch {
-    cryptoStatus = "Servicio de firma no disponible";
+  if (status === "PENDING_SIGNATURE") {
+    cryptoStatus = "Este certificado existe, pero aun no ha sido firmado institucionalmente.";
+  } else if (status === "REVOKED") {
+    cryptoStatus = "Este certificado fue revocado.";
+  } else {
+    try {
+      const verification = await verifyCertificateCryptography(certificate.id);
+      cryptoStatus = verification.found && verification.valid ? "Firma GPG valida" : "Firma GPG no valida";
+    } catch {
+      cryptoStatus = "Servicio de firma no disponible";
+    }
   }
+  const statusMessage = {
+    PENDING_SIGNATURE: "Este certificado existe, pero aun no ha sido firmado institucionalmente.",
+    VALID: "Este certificado esta firmado institucionalmente y vigente.",
+    EXPIRED: "Este certificado fue emitido, pero esta vencido.",
+    REVOKED: "Este certificado fue revocado.",
+    DELETED: "Certificado no encontrado.",
+    NOT_FOUND: "Certificado no encontrado.",
+  }[status];
+  const canDownloadPdf = status === "VALID" || status === "EXPIRED";
 
   return (
     <main className="verify-shell">
@@ -42,6 +57,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
             <p className="eyebrow">Resultado de verificacion</p>
             <h1 className="page-title">{certificate.studentName}</h1>
             <p className="page-description">{certificate.course}</p>
+            <p className="page-description">{statusMessage}</p>
           </div>
           <StatusPill value={status}>{certificateStatusLabel(status)}</StatusPill>
         </div>
@@ -53,19 +69,19 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
             <p><strong>Emision:</strong> {formatDate(certificate.issueDate)}</p>
             <p><strong>Vencimiento:</strong> {certificate.expiresAt ? formatDate(certificate.expiresAt) : "Sin vencimiento"}</p>
             <p><strong>Firma:</strong> {cryptoStatus}</p>
-            <p><strong>Firmado el:</strong> {formatDateTime(certificate.signedAt)}</p>
+            <p><strong>Firmado el:</strong> {certificate.signedAt ? formatDateTime(certificate.signedAt) : "Pendiente"}</p>
           </div>
           <div>
             <h2 className="section-title">Evidencia criptografica</h2>
             <p><strong>Huella:</strong></p>
             <p className="hash">{certificate.contentHash}</p>
-            <p><strong>Algoritmo:</strong> {certificate.signatureAlgorithm}</p>
+            <p><strong>Algoritmo:</strong> {certificate.signatureAlgorithm ?? "Pendiente"}</p>
             <p><strong>Llave:</strong> <span className="hash">{certificate.signingKeyId ? truncateMiddle(certificate.signingKeyId, 14, 10) : "No disponible"}</span></p>
           </div>
         </section>
 
         <div className="button-row" style={{ marginTop: 22 }}>
-          <Link className="button" href={`/api/certificates/${certificate.id}/pdf`}><Download size={17} /> Descargar PDF</Link>
+          {canDownloadPdf ? <Link className="button" href={`/api/certificates/${certificate.id}/pdf`}><Download size={17} /> Descargar PDF</Link> : null}
           <Link className="secondary-button" href="/verify"><ShieldCheck size={17} /> Verificar otro</Link>
         </div>
       </section>

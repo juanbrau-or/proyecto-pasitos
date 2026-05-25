@@ -27,20 +27,28 @@ model Certificate {
   issueDate          DateTime
   expiresAt          DateTime?
   contentHash        String
-  signature          String
-  signatureAlgorithm String
+  signature          String?
+  signatureAlgorithm String?
   signingKeyId       String?
-  signedByUserId     String
-  signedAt           DateTime
+  signedByUserId     String?
+  signedAt           DateTime?
   issuedByUserId     String
+  createdByUserId    String?
+  status             String    @default("SIGNED")
   pdfStorageKey      String
   qrCodeUrl          String
   revokedAt          DateTime?
+  revokedByUserId    String?
+  revocationReason   String?
+  deletedAt          DateTime?
+  deletedByUserId    String?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
   @@index([studentName])
   @@index([course])
+  @@index([status])
+  @@index([deletedAt])
   @@map("certificates")
 }
 
@@ -68,6 +76,7 @@ model Document {
 
 model SecureFile {
   id              String   @id
+  folderId        String?
   subjectName     String
   description     String?
   originalName    String
@@ -78,11 +87,34 @@ model SecureFile {
   authTagBase64   String
   contentHash     String
   createdByUserId String
+  deletedAt       DateTime?
+  deletedByUserId String?
+  deleteReason    String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  folder SecureFolder? @relation(fields: [folderId], references: [id])
+
+  @@index([folderId])
   @@index([subjectName])
+  @@index([deletedAt])
   @@map("secure_files")
+}
+
+model SecureFolder {
+  id              String    @id
+  name            String    @unique
+  description     String?
+  createdByUserId String
+  deletedAt       DateTime?
+  deletedByUserId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  files SecureFile[]
+
+  @@index([deletedAt])
+  @@map("secure_folders")
 }
 
 model AuditLog {

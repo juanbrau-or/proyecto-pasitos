@@ -9,7 +9,7 @@ export interface CertificatePdfData {
   issueDate: Date;
   expiresAt?: Date | null;
   contentHash: string;
-  signatureAlgorithm: string;
+  signatureAlgorithm?: string | null;
   signingKeyId?: string | null;
 }
 
@@ -91,7 +91,7 @@ export async function generateCertificatePdf(data: CertificatePdfData): Promise<
     font: regular,
     color: rgb(0.32, 0.31, 0.36),
   });
-  page.drawText(`Algoritmo: ${data.signatureAlgorithm}`, {
+  page.drawText(`Algoritmo: ${data.signatureAlgorithm ?? "Pendiente"}`, {
     x: 118,
     y: 83,
     size: 8.5,

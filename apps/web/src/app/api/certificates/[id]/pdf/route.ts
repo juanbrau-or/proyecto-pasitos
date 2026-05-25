@@ -7,8 +7,14 @@ import { getCurrentUser } from "@/lib/auth";
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const certificate = await prisma.certificate.findUnique({ where: { id } });
-  if (!certificate) {
+  if (!certificate || certificate.deletedAt) {
     return NextResponse.json({ error: "Certificate not found" }, { status: 404 });
+  }
+  if (certificate.status === "PENDING_SIGNATURE") {
+    return NextResponse.json({ error: "Certificate pending signature" }, { status: 409 });
+  }
+  if (certificate.status === "REVOKED" || certificate.revokedAt) {
+    return NextResponse.json({ error: "Certificate revoked" }, { status: 410 });
   }
 
   const pdf = await ensureCertificatePdf(id);

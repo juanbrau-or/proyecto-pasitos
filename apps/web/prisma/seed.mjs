@@ -103,10 +103,10 @@ function encryptBuffer(buffer) {
   };
 }
 
-async function createCertificate({ id, studentName, course, issueDate, expiresAt, actorId, signerId }) {
+async function createCertificate({ id, studentName, course, issueDate, expiresAt, actorId, signerId, signed = true, revoked = false }) {
   const content = certificateContent(id, studentName, course, issueDate, expiresAt);
   const contentHash = sha256Hex(canonicalJson(content));
-  const signed = await signPayload({ ...content, contentHash });
+  const signedPayload = signed ? await signPayload({ ...content, contentHash }) : null;
   return prisma.certificate.create({
     data: {
       id,
@@ -115,14 +115,19 @@ async function createCertificate({ id, studentName, course, issueDate, expiresAt
       issueDate,
       expiresAt,
       contentHash,
-      signature: signed.signature,
-      signatureAlgorithm: signed.algorithm,
-      signingKeyId: signed.keyFingerprint,
-      signedByUserId: signerId,
-      signedAt: new Date(signed.signedAt),
+      signature: signedPayload?.signature ?? null,
+      signatureAlgorithm: signedPayload?.algorithm ?? null,
+      signingKeyId: signedPayload?.keyFingerprint ?? null,
+      signedByUserId: signedPayload ? signerId : null,
+      signedAt: signedPayload ? new Date(signedPayload.signedAt) : null,
       issuedByUserId: actorId,
+      createdByUserId: actorId,
+      status: revoked ? "REVOKED" : signed ? "SIGNED" : "PENDING_SIGNATURE",
       pdfStorageKey: `certificates/pasitos-certificado-${id}.pdf`,
       qrCodeUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/verify/${id}`,
+      revokedAt: revoked ? dateFromToday(-1) : null,
+      revokedByUserId: revoked ? signerId : null,
+      revocationReason: revoked ? "Revocado en datos demo para probar el flujo publico." : null,
     },
   });
 }
@@ -130,6 +135,7 @@ async function createCertificate({ id, studentName, course, issueDate, expiresAt
 async function main() {
   await prisma.auditLog.deleteMany();
   await prisma.secureFile.deleteMany();
+  await prisma.secureFolder.deleteMany();
   await prisma.document.deleteMany();
   await prisma.certificate.deleteMany();
   await prisma.user.deleteMany();
@@ -189,6 +195,26 @@ async function main() {
     actorId: admin.id,
     signerId: admin.id,
   });
+  await createCertificate({
+    id: "cert_demo_pendiente_lucia",
+    studentName: "Lucia Herrera",
+    course: "Acompanamiento familiar",
+    issueDate: dateFromToday(-3),
+    expiresAt: dateFromToday(180),
+    actorId: staff.id,
+    signerId: admin.id,
+    signed: false,
+  });
+  await createCertificate({
+    id: "cert_demo_revocado_jorge",
+    studentName: "Jorge Medina",
+    course: "Primeros auxilios comunitarios",
+    issueDate: dateFromToday(-60),
+    expiresAt: dateFromToday(120),
+    actorId: staff.id,
+    signerId: admin.id,
+    revoked: true,
+  });
 
   const signedDocId = "doc_demo_signed";
   const signedDocTitle = "Constancia de colaboracion";
@@ -242,6 +268,22 @@ async function main() {
   });
 
   const demoFileId = "file_demo_text";
+  const generalFolder = await prisma.secureFolder.create({
+    data: {
+      id: "folder_general",
+      name: "General",
+      description: "Carpeta default para expedientes cifrados.",
+      createdByUserId: "system",
+    },
+  });
+  const familyFolder = await prisma.secureFolder.create({
+    data: {
+      id: "folder_demo_familias",
+      name: "Familias",
+      description: "Expedientes demo de acompanamiento familiar.",
+      createdByUserId: admin.id,
+    },
+  });
   const plainFile = Buffer.from("Expediente demo de Pasitos.\nEste contenido se guarda cifrado y solo ADMIN/STAFF puede recuperarlo.\n", "utf8");
   const encrypted = encryptBuffer(plainFile);
   const fileStorageKey = `files/${demoFileId}.enc`;
@@ -251,6 +293,7 @@ async function main() {
   await prisma.secureFile.create({
     data: {
       id: demoFileId,
+      folderId: generalFolder.id,
       subjectName: "Expediente demo",
       description: "Archivo de texto para probar preview y descarga autorizada.",
       originalName: "expediente-demo.txt",
@@ -261,6 +304,29 @@ async function main() {
       authTagBase64: encrypted.authTagBase64,
       contentHash: sha256Hex(plainFile),
       createdByUserId: staff.id,
+    },
+  });
+  const familyFileId = "file_demo_family_note";
+  const familyPlainFile = Buffer.from("Nota familiar demo para probar carpetas y metadatos.\n", "utf8");
+  const familyEncrypted = encryptBuffer(familyPlainFile);
+  const familyStorageKey = `files/${familyFileId}.enc`;
+  const familyPath = path.join(storageRoot(), familyStorageKey);
+  await mkdir(path.dirname(familyPath), { recursive: true });
+  await writeFile(familyPath, familyEncrypted.encrypted);
+  await prisma.secureFile.create({
+    data: {
+      id: familyFileId,
+      folderId: familyFolder.id,
+      subjectName: "Familia Demo",
+      description: "Archivo demo dentro de una carpeta no default.",
+      originalName: "nota-familiar-demo.txt",
+      mimeType: "text/plain",
+      byteSize: familyPlainFile.length,
+      storageKey: familyStorageKey,
+      ivBase64: familyEncrypted.ivBase64,
+      authTagBase64: familyEncrypted.authTagBase64,
+      contentHash: sha256Hex(familyPlainFile),
+      createdByUserId: admin.id,
     },
   });
 
@@ -306,6 +372,28 @@ async function main() {
         resourceId: demoFileId,
         status: "SUCCESS",
         detail: "Demo encrypted file upload",
+      },
+      {
+        id: randomId("audit"),
+        userId: admin.id,
+        userName: admin.name,
+        userRole: admin.role,
+        action: "CREATE_FOLDER",
+        resourceType: "secure_folder",
+        resourceId: familyFolder.id,
+        status: "SUCCESS",
+        detail: "Demo folder creation",
+      },
+      {
+        id: randomId("audit"),
+        userId: admin.id,
+        userName: admin.name,
+        userRole: admin.role,
+        action: "REVOKE_CERTIFICATE",
+        resourceType: "certificate",
+        resourceId: "cert_demo_revocado_jorge",
+        status: "SUCCESS",
+        detail: "Demo certificate revocation",
       },
     ],
   });

@@ -14,10 +14,15 @@ export type Permission =
   | "VIEW_DOCUMENTS"
   | "SIGN_DOCUMENT"
   | "SIGN_CERTIFICATE"
+  | "REVOKE_CERTIFICATE"
+  | "DELETE_CERTIFICATE"
   | "VIEW_FILE_METADATA"
+  | "CREATE_FOLDER"
   | "UPLOAD_FILE"
+  | "MOVE_SECURE_FILE"
   | "PREVIEW_FILE"
   | "DOWNLOAD_FILE"
+  | "DELETE_SECURE_FILE"
   | "VIEW_AUDIT"
   | "MANAGE_USERS";
 
@@ -50,10 +55,15 @@ export const rolePermissions: Record<Role, Permission[]> = {
     "VIEW_DOCUMENTS",
     "SIGN_DOCUMENT",
     "SIGN_CERTIFICATE",
+    "REVOKE_CERTIFICATE",
+    "DELETE_CERTIFICATE",
     "VIEW_FILE_METADATA",
+    "CREATE_FOLDER",
     "UPLOAD_FILE",
+    "MOVE_SECURE_FILE",
     "PREVIEW_FILE",
     "DOWNLOAD_FILE",
+    "DELETE_SECURE_FILE",
     "VIEW_AUDIT",
     "MANAGE_USERS",
   ],
@@ -70,9 +80,12 @@ export const rolePermissions: Record<Role, Permission[]> = {
     "CREATE_DOCUMENT",
     "VIEW_DOCUMENTS",
     "VIEW_FILE_METADATA",
+    "CREATE_FOLDER",
     "UPLOAD_FILE",
+    "MOVE_SECURE_FILE",
     "PREVIEW_FILE",
     "DOWNLOAD_FILE",
+    "DELETE_SECURE_FILE",
   ],
   LECTOR: [
     "LOGIN",

@@ -38,8 +38,14 @@ El certificado se valida por ID real. `/verify/[id]` busca el identificador soli
 
 - valido;
 - vencido;
+- pendiente de firma;
+- revocado;
 - no encontrado;
 - evidencia criptografica.
+
+STAFF puede crear certificados, pero no puede firmarlos. Esos registros quedan en `PENDING_SIGNATURE` y no se consideran validos publicamente. Solo ADMIN puede disparar la firma GPG, tanto individual como masiva.
+
+Un certificado firmado activo no se elimina directamente porque el PDF y la firma pueden haber circulado fuera del sistema. El flujo seguro es revocar primero con motivo y despues aplicar soft delete si se creo por error. La verificacion publica trata los certificados eliminados como no encontrados, pero la auditoria conserva la trazabilidad interna.
 
 ## Expedientes cifrados
 
@@ -50,7 +56,11 @@ Los archivos se cifran antes de almacenarse con:
 - auth tag persistido;
 - llave derivada con `scrypt` desde `ENCRYPTION_KEY`.
 
-ADMIN y STAFF pueden preview/descarga desencriptada. LECTOR solo ve metadatos.
+Los expedientes tienen carpeta (`SecureFolder`) y una carpeta default `General`. La carpeta forma parte de los metadatos visibles para roles internos.
+
+ADMIN y STAFF pueden preview/descarga desencriptada. LECTOR solo ve metadatos. Las rutas API de preview/descarga validan permiso antes de leer el objeto cifrado, ignoran archivos con `deletedAt` y desencriptan en memoria solo para la respuesta autorizada.
+
+La eliminacion de expedientes usa soft delete de metadatos y elimina el objeto cifrado del storage privado cuando esta disponible. ADMIN puede eliminar cualquier expediente; STAFF solo puede eliminar expedientes que subio. Un expediente eliminado no aparece en listados normales ni puede previsualizarse o descargarse.
 
 ## Auditoria
 
@@ -59,8 +69,13 @@ Se auditan operaciones sensibles:
 - login exitoso o denegado;
 - emision de certificados;
 - emision en lote;
+- firma individual y masiva de certificados;
+- revocacion y eliminacion de certificados;
 - creacion, firma y rechazo de documentos;
+- creacion de carpetas de expedientes;
+- movimiento de expedientes entre carpetas;
 - subida, preview y descarga de expedientes;
+- eliminacion de expedientes cifrados;
 - accesos denegados;
 - lectura de analitica y auditoria.
 

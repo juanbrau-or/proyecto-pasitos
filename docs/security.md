@@ -22,6 +22,16 @@ RBAC se valida en tres capas:
 
 Los certificados y documentos no usan solo un hash interno. La app crea un payload canonico, calcula `contentHash` y solicita una firma GPG detached al servicio Python con `python-gnupg`.
 
+En certificados, el payload canonico incluye:
+
+- ID;
+- nombre;
+- curso;
+- calificacion normalizada entre 0 y 100 con maximo 2 decimales;
+- fecha de emision;
+- vencimiento;
+- `contentHash`.
+
 Se guarda:
 
 - payload verificable indirectamente por los campos persistidos;
@@ -39,11 +49,14 @@ El certificado se valida por ID real. `/verify/[id]` busca el identificador soli
 - valido;
 - vencido;
 - pendiente de firma;
+- rechazado;
 - revocado;
 - no encontrado;
 - evidencia criptografica.
 
 STAFF puede crear certificados, pero no puede firmarlos. Esos registros quedan en `PENDING_SIGNATURE` y no se consideran validos publicamente. Solo ADMIN puede disparar la firma GPG, tanto individual como masiva.
+
+ADMIN tambien puede rechazar certificados pendientes con motivo obligatorio. El estado `REJECTED` conserva trazabilidad interna, no genera PDF y se muestra publicamente como certificado sin firma institucional.
 
 Un certificado firmado activo no se elimina directamente porque el PDF y la firma pueden haber circulado fuera del sistema. El flujo seguro es revocar primero con motivo y despues aplicar soft delete si se creo por error. La verificacion publica trata los certificados eliminados como no encontrados, pero la auditoria conserva la trazabilidad interna.
 
@@ -70,6 +83,7 @@ Se auditan operaciones sensibles:
 - emision de certificados;
 - emision en lote;
 - firma individual y masiva de certificados;
+- rechazo de certificados pendientes;
 - revocacion y eliminacion de certificados;
 - creacion, firma y rechazo de documentos;
 - creacion de carpetas de expedientes;

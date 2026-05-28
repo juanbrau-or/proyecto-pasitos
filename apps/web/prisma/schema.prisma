@@ -24,6 +24,7 @@ model Certificate {
   id                 String    @id
   studentName        String
   course             String
+  grade              Decimal   @default(0)
   issueDate          DateTime
   expiresAt          DateTime?
   contentHash        String
@@ -40,6 +41,9 @@ model Certificate {
   revokedAt          DateTime?
   revokedByUserId    String?
   revocationReason   String?
+  rejectedAt         DateTime?
+  rejectedByUserId   String?
+  rejectionReason    String?
   deletedAt          DateTime?
   deletedByUserId    String?
   createdAt          DateTime  @default(now())

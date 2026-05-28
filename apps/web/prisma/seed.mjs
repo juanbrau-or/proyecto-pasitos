@@ -31,6 +31,12 @@ function sha256Hex(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+function normalizeGrade(value) {
+  const numeric = Number(String(value).trim());
+  if (!Number.isFinite(numeric) || numeric < 0 || numeric > 100) throw new Error(`Invalid grade: ${value}`);
+  return numeric.toFixed(2).replace(/\.?0+$/, "");
+}
+
 function hashPassword(password) {
   const salt = randomBytes(16).toString("base64url");
   const hash = scryptSync(password, salt, 64).toString("base64url");
@@ -44,11 +50,12 @@ function dateFromToday(days) {
   return date;
 }
 
-function certificateContent(certificateId, studentName, course, issueDate, expiresAt) {
+function certificateContent(certificateId, studentName, course, grade, issueDate, expiresAt) {
   return {
     certificateId,
     studentName,
     course,
+    grade: normalizeGrade(grade),
     issueDate: issueDate.toISOString(),
     expiresAt: expiresAt ? expiresAt.toISOString() : null,
   };
@@ -103,15 +110,18 @@ function encryptBuffer(buffer) {
   };
 }
 
-async function createCertificate({ id, studentName, course, issueDate, expiresAt, actorId, signerId, signed = true, revoked = false }) {
-  const content = certificateContent(id, studentName, course, issueDate, expiresAt);
+async function createCertificate({ id, studentName, course, grade, issueDate, expiresAt, actorId, signerId, signed = true, revoked = false, rejected = false }) {
+  const normalizedGrade = normalizeGrade(grade);
+  const content = certificateContent(id, studentName, course, normalizedGrade, issueDate, expiresAt);
   const contentHash = sha256Hex(canonicalJson(content));
-  const signedPayload = signed ? await signPayload({ ...content, contentHash }) : null;
+  const shouldSign = signed && !rejected;
+  const signedPayload = shouldSign ? await signPayload({ ...content, contentHash }) : null;
   return prisma.certificate.create({
     data: {
       id,
       studentName,
       course,
+      grade: normalizedGrade,
       issueDate,
       expiresAt,
       contentHash,
@@ -122,12 +132,15 @@ async function createCertificate({ id, studentName, course, issueDate, expiresAt
       signedAt: signedPayload ? new Date(signedPayload.signedAt) : null,
       issuedByUserId: actorId,
       createdByUserId: actorId,
-      status: revoked ? "REVOKED" : signed ? "SIGNED" : "PENDING_SIGNATURE",
+      status: revoked ? "REVOKED" : rejected ? "REJECTED" : signed ? "SIGNED" : "PENDING_SIGNATURE",
       pdfStorageKey: `certificates/pasitos-certificado-${id}.pdf`,
       qrCodeUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/verify/${id}`,
       revokedAt: revoked ? dateFromToday(-1) : null,
       revokedByUserId: revoked ? signerId : null,
       revocationReason: revoked ? "Revocado en datos demo para probar el flujo publico." : null,
+      rejectedAt: rejected ? dateFromToday(-1) : null,
+      rejectedByUserId: rejected ? signerId : null,
+      rejectionReason: rejected ? "Rechazado en datos demo para probar el flujo publico." : null,
     },
   });
 }
@@ -172,6 +185,7 @@ async function main() {
     id: "cert_demo_vigente_ana",
     studentName: "Ana Lopez",
     course: "Lectoescritura inicial",
+    grade: 95,
     issueDate: dateFromToday(-30),
     expiresAt: dateFromToday(335),
     actorId: staff.id,
@@ -181,6 +195,7 @@ async function main() {
     id: "cert_demo_vencido_carlos",
     studentName: "Carlos Ramirez",
     course: "Apoyo escolar comunitario",
+    grade: 88,
     issueDate: dateFromToday(-450),
     expiresAt: dateFromToday(-80),
     actorId: staff.id,
@@ -190,6 +205,7 @@ async function main() {
     id: "cert_demo_sin_vencimiento_maria",
     studentName: "Maria Torres",
     course: "Taller de salud preventiva",
+    grade: 100,
     issueDate: dateFromToday(-10),
     expiresAt: null,
     actorId: admin.id,
@@ -199,6 +215,7 @@ async function main() {
     id: "cert_demo_pendiente_lucia",
     studentName: "Lucia Herrera",
     course: "Acompanamiento familiar",
+    grade: 91.5,
     issueDate: dateFromToday(-3),
     expiresAt: dateFromToday(180),
     actorId: staff.id,
@@ -209,11 +226,24 @@ async function main() {
     id: "cert_demo_revocado_jorge",
     studentName: "Jorge Medina",
     course: "Primeros auxilios comunitarios",
+    grade: 93.25,
     issueDate: dateFromToday(-60),
     expiresAt: dateFromToday(120),
     actorId: staff.id,
     signerId: admin.id,
     revoked: true,
+  });
+  await createCertificate({
+    id: "cert_demo_rechazado_pedro",
+    studentName: "Pedro Santos",
+    course: "Acompanamiento familiar",
+    grade: 72,
+    issueDate: dateFromToday(-5),
+    expiresAt: dateFromToday(180),
+    actorId: staff.id,
+    signerId: admin.id,
+    signed: false,
+    rejected: true,
   });
 
   const signedDocId = "doc_demo_signed";
@@ -383,6 +413,17 @@ async function main() {
         resourceId: familyFolder.id,
         status: "SUCCESS",
         detail: "Demo folder creation",
+      },
+      {
+        id: randomId("audit"),
+        userId: admin.id,
+        userName: admin.name,
+        userRole: admin.role,
+        action: "REJECT_CERTIFICATE",
+        resourceType: "certificate",
+        resourceId: "cert_demo_rechazado_pedro",
+        status: "SUCCESS",
+        detail: "Demo certificate rejection",
       },
       {
         id: randomId("audit"),

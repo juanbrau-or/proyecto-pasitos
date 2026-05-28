@@ -267,7 +267,8 @@ select {
 
 .button,
 .secondary-button,
-.danger-button {
+.danger-button,
+.outline-button {
   border: 0;
   border-radius: 8px;
   min-height: 42px;
@@ -295,6 +296,21 @@ select {
 .danger-button {
   color: #fff;
   background: var(--danger);
+}
+
+.outline-button {
+  color: var(--purple-dark);
+  background: #fff;
+  border: 1px solid #d9cceb;
+}
+
+.button:disabled,
+.secondary-button:disabled,
+.danger-button:disabled,
+.outline-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 .table-wrap {
@@ -340,6 +356,33 @@ select {
   border-radius: 8px;
   padding: 12px 14px;
   margin-bottom: 18px;
+}
+
+.batch-preview {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--surface-soft);
+}
+
+.compact-preview .data-table {
+  min-width: 360px;
+}
+
+.error-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--danger);
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.selection-count {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-weight: 700;
 }
 
 .hash {

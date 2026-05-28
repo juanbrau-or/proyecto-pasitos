@@ -1,18 +1,25 @@
 import { prisma } from "@/lib/db/prisma";
 import { recordAudit, type AuditActor } from "@/lib/audit";
+import { normalizeGrade, type CertificateBatchStudent } from "@/lib/certificate-batch";
 import { generateCertificatePdf, certificateVerificationUrl } from "@/lib/certificate-pdf";
 import { canonicalJson, randomId, sha256Hex } from "@/lib/hash";
 import { can } from "@/lib/rbac";
 import { signPayload, verifyPayloadSignature } from "@/lib/signing-service";
-import { certificatePdfStorageKey, privateFileExists, writePrivateFile } from "@/lib/storage";
+import { certificatePdfStorageKey, writePrivateFile } from "@/lib/storage";
 import type { CertificateStatus } from "@/types/domain";
 
 interface CertificateInput {
   studentName: string;
   course: string;
+  grade: string;
   issueDate: Date;
   expiresAt?: Date | null;
   observations?: string | null;
+}
+
+export interface CertificateSignFailure {
+  certificateId: string;
+  message: string;
 }
 
 function normalizeText(value: FormDataEntryValue | string | null | undefined): string {
@@ -35,10 +42,12 @@ export function certificateStatus(certificate: {
   status?: string | null;
   expiresAt: Date | null;
   revokedAt?: Date | null;
+  rejectedAt?: Date | null;
   deletedAt?: Date | null;
 }): CertificateStatus {
   if (certificate.deletedAt || certificate.status === "DELETED") return "DELETED";
   if (certificate.revokedAt || certificate.status === "REVOKED") return "REVOKED";
+  if (certificate.rejectedAt || certificate.status === "REJECTED") return "REJECTED";
   if (certificate.status === "PENDING_SIGNATURE") return "PENDING_SIGNATURE";
   if (certificate.expiresAt && certificate.expiresAt.getTime() < Date.now()) return "EXPIRED";
   return "VALID";
@@ -50,6 +59,7 @@ export function certificateStatusLabel(status: CertificateStatus): string {
     VALID: "Firmado vigente",
     EXPIRED: "Firmado vencido",
     REVOKED: "Revocado",
+    REJECTED: "Rechazado",
     DELETED: "Eliminado",
     NOT_FOUND: "No encontrado",
   }[status];
@@ -59,6 +69,7 @@ export function buildCertificateContent(input: {
   certificateId: string;
   studentName: string;
   course: string;
+  grade: string;
   issueDate: Date;
   expiresAt?: Date | null;
 }) {
@@ -66,6 +77,7 @@ export function buildCertificateContent(input: {
     certificateId: input.certificateId,
     studentName: input.studentName,
     course: input.course,
+    grade: normalizeGrade(input.grade),
     issueDate: input.issueDate.toISOString(),
     expiresAt: input.expiresAt ? input.expiresAt.toISOString() : null,
   };
@@ -75,6 +87,7 @@ export function buildCertificatePayload(input: {
   certificateId: string;
   studentName: string;
   course: string;
+  grade: string;
   issueDate: Date;
   expiresAt?: Date | null;
   contentHash: string;
@@ -99,6 +112,7 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
 
   const studentName = input.studentName.trim();
   const course = input.course.trim();
+  const grade = normalizeGrade(input.grade);
   if (!studentName || !course) {
     throw new Error("Nombre y curso son obligatorios.");
   }
@@ -108,6 +122,7 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
     certificateId: id,
     studentName,
     course,
+    grade,
     issueDate: input.issueDate,
     expiresAt: input.expiresAt ?? null,
   });
@@ -126,6 +141,7 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
       id,
       studentName,
       course,
+      grade,
       issueDate: input.issueDate,
       expiresAt: input.expiresAt ?? null,
       contentHash,
@@ -163,7 +179,7 @@ export async function issueBatchCertificates(input: {
   course: string;
   issueDate: Date;
   expiresAt?: Date | null;
-  names: string[];
+  students: CertificateBatchStudent[];
 }, actor: AuditActor) {
   if (!can(actor.role, "ISSUE_CERTIFICATE_BATCH")) {
     await recordAudit({
@@ -176,18 +192,25 @@ export async function issueBatchCertificates(input: {
     throw new Error("No tienes permisos para emitir certificados en lote.");
   }
 
-  const names = input.names.map((name) => name.trim()).filter(Boolean);
-  if (!input.course.trim() || names.length === 0) {
-    throw new Error("Curso y al menos un nombre son obligatorios.");
+  const students = input.students
+    .map((student) => ({
+      studentName: student.studentName.trim(),
+      grade: normalizeGrade(student.grade),
+    }))
+    .filter((student) => student.studentName);
+
+  if (!input.course.trim() || students.length === 0) {
+    throw new Error("Curso y al menos una persona con calificacion son obligatorios.");
   }
 
   const certificates = [];
-  for (const name of names) {
+  for (const student of students) {
     certificates.push(
       await issueCertificate(
         {
-          studentName: name,
+          studentName: student.studentName,
           course: input.course,
+          grade: student.grade,
           issueDate: input.issueDate,
           expiresAt: input.expiresAt ?? null,
         },
@@ -214,7 +237,9 @@ export async function ensureCertificatePdf(certificateId: string): Promise<Buffe
     certificate.deletedAt ||
     certificate.status === "PENDING_SIGNATURE" ||
     certificate.status === "REVOKED" ||
+    certificate.status === "REJECTED" ||
     certificate.revokedAt ||
+    certificate.rejectedAt ||
     !certificate.signature ||
     !certificate.signatureAlgorithm ||
     !certificate.signedAt
@@ -222,19 +247,17 @@ export async function ensureCertificatePdf(certificateId: string): Promise<Buffe
     return null;
   }
 
-  if (!(await privateFileExists(certificate.pdfStorageKey))) {
-    const pdf = await generateCertificatePdf(certificate);
-    await writePrivateFile(certificate.pdfStorageKey, pdf);
-    return pdf;
-  }
-
-  const { readPrivateFile } = await import("@/lib/storage");
-  return readPrivateFile(certificate.pdfStorageKey);
+  const pdf = await generateCertificatePdf(certificate);
+  await writePrivateFile(certificate.pdfStorageKey, pdf);
+  return pdf;
 }
 
 export async function verifyCertificateCryptography(certificateId: string) {
   const certificate = await prisma.certificate.findUnique({ where: { id: certificateId } });
   if (!certificate || certificate.deletedAt) return { found: false as const, valid: false, status: "not-found" };
+  if (certificate.status === "REJECTED" || certificate.rejectedAt) {
+    return { found: true as const, valid: false, status: "rejected" };
+  }
   if (certificate.status === "PENDING_SIGNATURE" || !certificate.signature) {
     return { found: true as const, valid: false, status: "pending-signature" };
   }
@@ -243,6 +266,7 @@ export async function verifyCertificateCryptography(certificateId: string) {
     certificateId: certificate.id,
     studentName: certificate.studentName,
     course: certificate.course,
+    grade: normalizeGrade(certificate.grade),
     issueDate: certificate.issueDate,
     expiresAt: certificate.expiresAt,
     contentHash: certificate.contentHash,
@@ -252,36 +276,39 @@ export async function verifyCertificateCryptography(certificateId: string) {
   return { found: true as const, valid: verification.valid, status: verification.status, fingerprint: verification.fingerprint };
 }
 
-async function signOnePendingCertificate(certificateId: string, actor: AuditActor): Promise<boolean> {
+async function signOnePendingCertificate(certificateId: string, actor: AuditActor): Promise<{ ok: true } | { ok: false; message: string }> {
   const certificate = await prisma.certificate.findUnique({ where: { id: certificateId } });
   if (!certificate || certificate.deletedAt) {
+    const message = "Certificate not found for signing";
     await recordAudit({
       actor,
       action: "CERTIFICATE_SIGN",
       resourceType: "certificate",
       resourceId: certificateId,
       status: "ERROR",
-      detail: "Certificate not found for signing",
+      detail: message,
     });
-    return false;
+    return { ok: false, message };
   }
 
   if (certificate.status !== "PENDING_SIGNATURE") {
+    const message = `Certificate is not pending signature: ${certificate.status}`;
     await recordAudit({
       actor,
       action: "CERTIFICATE_SIGN",
       resourceType: "certificate",
       resourceId: certificateId,
       status: "ERROR",
-      detail: `Certificate is not pending signature: ${certificate.status}`,
+      detail: message,
     });
-    return false;
+    return { ok: false, message };
   }
 
   const payload = buildCertificatePayload({
     certificateId: certificate.id,
     studentName: certificate.studentName,
     course: certificate.course,
+    grade: normalizeGrade(certificate.grade),
     issueDate: certificate.issueDate,
     expiresAt: certificate.expiresAt,
     contentHash: certificate.contentHash,
@@ -313,10 +340,13 @@ async function signOnePendingCertificate(certificateId: string, actor: AuditActo
     detail: `Signed certificate for ${certificate.studentName}`,
   });
 
-  return true;
+  return { ok: true };
 }
 
-export async function signPendingCertificates(certificateIds: string[], actor: AuditActor): Promise<{ signed: number; failed: number }> {
+export async function signPendingCertificates(
+  certificateIds: string[],
+  actor: AuditActor,
+): Promise<{ signed: number; failed: number; errors: CertificateSignFailure[] }> {
   if (!can(actor.role, "SIGN_CERTIFICATE")) {
     await recordAudit({
       actor,
@@ -331,23 +361,28 @@ export async function signPendingCertificates(certificateIds: string[], actor: A
   const uniqueIds = [...new Set(certificateIds.map((id) => id.trim()).filter(Boolean))];
   let signed = 0;
   let failed = 0;
+  const errors: CertificateSignFailure[] = [];
 
   for (const certificateId of uniqueIds) {
     try {
-      if (await signOnePendingCertificate(certificateId, actor)) {
+      const result = await signOnePendingCertificate(certificateId, actor);
+      if (result.ok) {
         signed += 1;
       } else {
         failed += 1;
+        errors.push({ certificateId, message: result.message });
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown signing error";
       failed += 1;
+      errors.push({ certificateId, message });
       await recordAudit({
         actor,
         action: "CERTIFICATE_SIGN",
         resourceType: "certificate",
         resourceId: certificateId,
         status: "ERROR",
-        detail: error instanceof Error ? error.message : "Unknown signing error",
+        detail: message,
       });
     }
   }
@@ -360,7 +395,59 @@ export async function signPendingCertificates(certificateIds: string[], actor: A
     detail: `Batch signing completed. Signed: ${signed}. Failed: ${failed}.`,
   });
 
-  return { signed, failed };
+  return { signed, failed, errors };
+}
+
+export async function rejectCertificate(certificateId: string, reason: string, actor: AuditActor) {
+  if (!can(actor.role, "REJECT_CERTIFICATE")) {
+    await recordAudit({
+      actor,
+      action: "PERMISSION_DENIED",
+      resourceType: "certificate",
+      resourceId: certificateId,
+      status: "DENIED",
+      detail: "Denied certificate rejection",
+    });
+    throw new Error("No tienes permisos para rechazar certificados.");
+  }
+
+  const cleanReason = reason.trim();
+  if (!cleanReason) throw new Error("El motivo de rechazo es obligatorio.");
+
+  const certificate = await prisma.certificate.findUnique({ where: { id: certificateId } });
+  if (!certificate || certificate.deletedAt) throw new Error("Certificado no encontrado.");
+  if (certificate.status !== "PENDING_SIGNATURE") {
+    await recordAudit({
+      actor,
+      action: "REJECT_CERTIFICATE",
+      resourceType: "certificate",
+      resourceId: certificateId,
+      status: "DENIED",
+      detail: `Certificate is not pending signature: ${certificate.status}`,
+    });
+    throw new Error("Solo se pueden rechazar certificados pendientes de firma.");
+  }
+
+  const rejected = await prisma.certificate.update({
+    where: { id: certificateId },
+    data: {
+      status: "REJECTED",
+      rejectedAt: new Date(),
+      rejectedByUserId: actor.id,
+      rejectionReason: cleanReason,
+    },
+  });
+
+  await recordAudit({
+    actor,
+    action: "REJECT_CERTIFICATE",
+    resourceType: "certificate",
+    resourceId: certificateId,
+    status: "SUCCESS",
+    detail: cleanReason,
+  });
+
+  return rejected;
 }
 
 export async function revokeCertificate(certificateId: string, reason: string, actor: AuditActor) {
@@ -382,6 +469,8 @@ export async function revokeCertificate(certificateId: string, reason: string, a
   const certificate = await prisma.certificate.findUnique({ where: { id: certificateId } });
   if (!certificate || certificate.deletedAt) throw new Error("Certificado no encontrado.");
   if (certificate.status === "PENDING_SIGNATURE") throw new Error("Un certificado pendiente no requiere revocacion; puede eliminarse directamente.");
+  if (certificate.status === "REJECTED") throw new Error("Un certificado rechazado no puede revocarse porque nunca fue firmado.");
+  if (!certificate.signature) throw new Error("Solo se pueden revocar certificados firmados.");
 
   const revoked = await prisma.certificate.update({
     where: { id: certificateId },

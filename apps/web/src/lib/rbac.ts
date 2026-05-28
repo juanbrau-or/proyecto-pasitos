@@ -14,6 +14,7 @@ export type Permission =
   | "VIEW_DOCUMENTS"
   | "SIGN_DOCUMENT"
   | "SIGN_CERTIFICATE"
+  | "REJECT_CERTIFICATE"
   | "REVOKE_CERTIFICATE"
   | "DELETE_CERTIFICATE"
   | "VIEW_FILE_METADATA"
@@ -55,6 +56,7 @@ export const rolePermissions: Record<Role, Permission[]> = {
     "VIEW_DOCUMENTS",
     "SIGN_DOCUMENT",
     "SIGN_CERTIFICATE",
+    "REJECT_CERTIFICATE",
     "REVOKE_CERTIFICATE",
     "DELETE_CERTIFICATE",
     "VIEW_FILE_METADATA",

@@ -13,6 +13,11 @@ import { truncateMiddle } from "@/lib/hash";
 import { can } from "@/lib/rbac";
 import { backfillDefaultFolder, canPreviewMime } from "@/lib/secure-files";
 
+function userLabel(users: Map<string, string>, userId: string | null | undefined): string {
+  if (!userId) return "Sistema";
+  return users.get(userId) ?? userId;
+}
+
 export default async function FilesPage({
   searchParams,
 }: {
@@ -36,6 +41,11 @@ export default async function FilesPage({
     orderBy: { createdAt: "desc" },
     take: 100,
   });
+  const fileUsers = await prisma.user.findMany({
+    where: { id: { in: [...new Set(files.map((file) => file.createdByUserId))] } },
+    select: { id: true, name: true },
+  });
+  const usersById = new Map(fileUsers.map((entry) => [entry.id, entry.name]));
   const previewFile = params.preview ? files.find((file) => file.id === params.preview) : null;
   const canCreateFolder = can(user.role, "CREATE_FOLDER");
   const canUpload = can(user.role, "UPLOAD_FILE");
@@ -138,10 +148,12 @@ export default async function FilesPage({
           <table className="data-table">
             <thead>
               <tr>
-                <th>Asunto</th>
-                <th>Carpeta</th>
                 <th>Archivo</th>
-                <th>Metadatos</th>
+                <th>Beneficiario / asunto</th>
+                <th>Carpeta</th>
+                <th>Tipo</th>
+                <th>Fecha de subida</th>
+                <th>Subido por</th>
                 <th>Huella</th>
                 <th>Acciones</th>
               </tr>
@@ -151,13 +163,15 @@ export default async function FilesPage({
                 const canDeleteFile = canDelete && (user.role === "ADMIN" || file.createdByUserId === user.id);
                 return (
                   <tr key={file.id}>
+                    <td>{file.originalName}<br /><span className="page-description">{formatBytes(file.byteSize)}</span></td>
                     <td>
                       <strong>{file.subjectName}</strong>
                       <p className="page-description" style={{ margin: "4px 0 0" }}>{file.description ?? "Sin descripcion"}</p>
                     </td>
                     <td>{file.folder?.name ?? "General"}</td>
-                    <td>{file.originalName}<br /><span className="page-description">{file.mimeType}</span></td>
-                    <td>{formatBytes(file.byteSize)}<br />{formatDateTime(file.createdAt)}</td>
+                    <td>{file.mimeType}</td>
+                    <td>{formatDateTime(file.createdAt)}</td>
+                    <td>{userLabel(usersById, file.createdByUserId)}</td>
                     <td className="hash">{truncateMiddle(file.contentHash)}</td>
                     <td>
                       <div className="button-row">

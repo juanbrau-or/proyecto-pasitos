@@ -1,14 +1,18 @@
-import { Ban, Download, ExternalLink, PenLine, Plus, Trash2, Upload } from "lucide-react";
+import { Ban, Download, ExternalLink, PenLine, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import {
   deleteCertificateAction,
   issueBatchCertificatesAction,
   issueCertificateAction,
+  rejectCertificateAction,
   revokeCertificateAction,
   signCertificatesAction,
 } from "@/app/actions/certificates";
+import { BatchCertificateForm } from "@/components/certificates/batch-certificate-form";
+import { PendingCertificatesPanel } from "@/components/certificates/pending-certificates-panel";
 import { StatusPill } from "@/components/ui/status-pill";
 import { requirePagePermission } from "@/lib/auth";
+import { formatGrade } from "@/lib/certificate-batch";
 import { certificateStatus, certificateStatusLabel } from "@/lib/certificates";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -20,6 +24,24 @@ function userLabel(users: Map<string, string>, userId: string | null | undefined
   return users.get(userId) ?? userId;
 }
 
+function parseSignErrors(value: string | undefined): Array<{ certificateId: string; message: string }> {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((entry) => {
+        if (!entry || typeof entry !== "object") return null;
+        const certificateId = "certificateId" in entry ? String(entry.certificateId) : "";
+        const message = "message" in entry ? String(entry.message) : "";
+        return certificateId && message ? { certificateId, message } : null;
+      })
+      .filter((entry): entry is { certificateId: string; message: string } => Boolean(entry));
+  } catch {
+    return [];
+  }
+}
+
 export default async function CertificatesPage({
   searchParams,
 }: {
@@ -29,12 +51,16 @@ export default async function CertificatesPage({
     batch?: string;
     signed?: string;
     failed?: string;
+    signErrors?: string;
     revoked?: string;
+    rejected?: string;
     deleted?: string;
   }>;
 }) {
   const user = await requirePagePermission("VIEW_CERTIFICATES");
   const params = await searchParams;
+  const today = new Date().toISOString().slice(0, 10);
+  const signErrors = parseSignErrors(params.signErrors);
   const certificates = await prisma.certificate.findMany({
     where: { deletedAt: null },
     orderBy: { createdAt: "desc" },
@@ -46,6 +72,7 @@ export default async function CertificatesPage({
         certificate.createdByUserId ?? certificate.issuedByUserId,
         certificate.signedByUserId,
         certificate.revokedByUserId,
+        certificate.rejectedByUserId,
       ]).filter(Boolean) as string[],
     ),
   ];
@@ -57,6 +84,7 @@ export default async function CertificatesPage({
   const pendingCertificates = certificates.filter((certificate) => certificateStatus(certificate) === "PENDING_SIGNATURE");
   const canIssue = can(user.role, "ISSUE_CERTIFICATE");
   const canSign = can(user.role, "SIGN_CERTIFICATE");
+  const canReject = can(user.role, "REJECT_CERTIFICATE");
   const canRevoke = can(user.role, "REVOKE_CERTIFICATE");
   const canDelete = can(user.role, "DELETE_CERTIFICATE");
   const issueButtonText = user.role === "ADMIN" ? "Emitir y firmar" : "Crear pendiente";
@@ -81,7 +109,18 @@ export default async function CertificatesPage({
       ) : null}
       {params.batch ? <div className="notice">Lote procesado: {params.batch} certificados.</div> : null}
       {params.signed ? <div className="notice">Firma masiva completada. Firmados: {params.signed}. Fallidos: {params.failed ?? "0"}.</div> : null}
+      {signErrors.length > 0 ? (
+        <div className="notice">
+          <strong>Errores de firma:</strong>
+          <ul className="error-list">
+            {signErrors.map((error) => (
+              <li key={`${error.certificateId}-${error.message}`}><span className="hash">{error.certificateId}</span>: {error.message}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {params.revoked ? <div className="notice">Certificado revocado correctamente.</div> : null}
+      {params.rejected ? <div className="notice">Certificado rechazado correctamente.</div> : null}
       {params.deleted ? <div className="notice">Certificado eliminado de los listados activos.</div> : null}
 
       {canIssue ? (
@@ -97,10 +136,14 @@ export default async function CertificatesPage({
                 <label htmlFor="course">Curso o programa</label>
                 <input id="course" name="course" required />
               </div>
+              <div className="field">
+                <label htmlFor="grade">Calificacion</label>
+                <input id="grade" name="grade" type="number" min="0" max="100" step="0.01" inputMode="decimal" required />
+              </div>
               <div className="grid grid-2">
                 <div className="field">
                   <label htmlFor="issueDate">Fecha de emision</label>
-                  <input id="issueDate" name="issueDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+                  <input id="issueDate" name="issueDate" type="date" required defaultValue={today} />
                 </div>
                 <div className="field">
                   <label htmlFor="expiresAt">Vencimiento opcional</label>
@@ -117,67 +160,24 @@ export default async function CertificatesPage({
 
           <div className="card">
             <h2 className="section-title">Emision en lote</h2>
-            <form action={issueBatchCertificatesAction} className="form-grid">
-              <div className="field">
-                <label htmlFor="batchCourse">Curso o programa</label>
-                <input id="batchCourse" name="course" required />
-              </div>
-              <div className="grid grid-2">
-                <div className="field">
-                  <label htmlFor="batchIssueDate">Fecha de emision</label>
-                  <input id="batchIssueDate" name="issueDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="batchExpiresAt">Vencimiento opcional</label>
-                  <input id="batchExpiresAt" name="expiresAt" type="date" />
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="names">Estudiantes, un nombre por linea</label>
-                <textarea id="names" name="names" required placeholder={"Ana Lopez\nCarlos Ramirez\nMaria Torres"} />
-              </div>
-              <button className="secondary-button" type="submit"><Upload size={17} /> {batchButtonText}</button>
-            </form>
+            <BatchCertificateForm action={issueBatchCertificatesAction} submitLabel={batchButtonText} today={today} />
           </div>
         </section>
       ) : null}
 
-      {canSign && pendingCertificates.length > 0 ? (
-        <section className="card" style={{ marginBottom: 18 }}>
-          <div className="page-header" style={{ marginBottom: 12 }}>
-            <div>
-              <h2 className="section-title">Pendientes de firma institucional</h2>
-              <p className="page-description">Selecciona uno o varios certificados creados por STAFF y firmalos con la llave GPG institucional.</p>
-            </div>
-          </div>
-          <form action={signCertificatesAction} className="form-grid">
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Seleccion</th>
-                    <th>Persona</th>
-                    <th>Curso</th>
-                    <th>Creado por</th>
-                    <th>Fecha</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingCertificates.map((certificate) => (
-                    <tr key={certificate.id}>
-                      <td><input type="checkbox" name="certificateIds" value={certificate.id} aria-label={`Firmar ${certificate.id}`} /></td>
-                      <td>{certificate.studentName}<br /><span className="hash">{certificate.id}</span></td>
-                      <td>{certificate.course}</td>
-                      <td>{userLabel(usersById, certificate.createdByUserId ?? certificate.issuedByUserId)}</td>
-                      <td>{formatDate(certificate.issueDate)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <button className="button" type="submit"><PenLine size={17} /> Firmar seleccionados</button>
-          </form>
-        </section>
+      {canSign && canReject && pendingCertificates.length > 0 ? (
+        <PendingCertificatesPanel
+          certificates={pendingCertificates.map((certificate) => ({
+            id: certificate.id,
+            studentName: certificate.studentName,
+            course: certificate.course,
+            grade: formatGrade(certificate.grade),
+            createdBy: userLabel(usersById, certificate.createdByUserId ?? certificate.issuedByUserId),
+            issueDate: formatDate(certificate.issueDate),
+          }))}
+          signAction={signCertificatesAction}
+          rejectAction={rejectCertificateAction}
+        />
       ) : null}
 
       <section className="card">
@@ -189,6 +189,7 @@ export default async function CertificatesPage({
                 <th>ID</th>
                 <th>Persona</th>
                 <th>Curso</th>
+                <th>Calificacion</th>
                 <th>Estado</th>
                 <th>Fechas</th>
                 <th>Creado / firma</th>
@@ -201,12 +202,13 @@ export default async function CertificatesPage({
                 const status = certificateStatus(certificate);
                 const canDownloadPdf = status === "VALID" || status === "EXPIRED";
                 const canRevokeCertificate = canRevoke && (status === "VALID" || status === "EXPIRED");
-                const canDeleteCertificate = canDelete && (status === "REVOKED" || status === "PENDING_SIGNATURE");
+                const canDeleteCertificate = canDelete && (status === "REVOKED" || status === "PENDING_SIGNATURE" || status === "REJECTED");
                 return (
                   <tr key={certificate.id}>
                     <td className="hash">{certificate.id}</td>
                     <td>{certificate.studentName}</td>
                     <td>{certificate.course}</td>
+                    <td>{formatGrade(certificate.grade)}</td>
                     <td><StatusPill value={status}>{certificateStatusLabel(status)}</StatusPill></td>
                     <td>{formatDate(certificate.issueDate)}<br />{certificate.expiresAt ? `Vence ${formatDate(certificate.expiresAt)}` : "Sin vencimiento"}</td>
                     <td>
@@ -217,6 +219,14 @@ export default async function CertificatesPage({
                       <span className="page-description" style={{ margin: 0 }}>
                         {certificate.signedAt ? formatDateTime(certificate.signedAt) : "Pendiente"}
                       </span>
+                      {status === "REJECTED" ? (
+                        <>
+                          <br />
+                          <strong>Rechazado:</strong> {userLabel(usersById, certificate.rejectedByUserId)}
+                          <br />
+                          <span className="page-description" style={{ margin: 0 }}>{certificate.rejectionReason ?? "Sin motivo registrado"}</span>
+                        </>
+                      ) : null}
                     </td>
                     <td className="hash">{truncateMiddle(certificate.contentHash)}</td>
                     <td>

@@ -22,6 +22,7 @@ La app web implementa:
 - QR de verificacion con `qrcode`;
 - cifrado AES-256-GCM para expedientes;
 - carpetas internas para organizar expedientes cifrados.
+- parsing CSV local para emision masiva de certificados sin dependencia externa.
 
 ## Servicio de firma
 
@@ -50,6 +51,8 @@ El schema esta en `apps/web/prisma/schema.prisma`.
 
 Los modelos principales para este cambio son:
 
-- `Certificate`, con estados `PENDING_SIGNATURE`, `SIGNED`, `REVOKED` y `DELETED` por soft delete.
+- `Certificate`, con estados `PENDING_SIGNATURE`, `SIGNED`, `REJECTED`, `REVOKED` y `DELETED` por soft delete.
+- `Certificate.grade` usa `Decimal @default(0)` en SQLite para permitir `db push` sobre bases demo existentes; la aplicacion lo valida como campo requerido entre 0 y 100 con maximo 2 decimales.
+- `Certificate` tambien registra `REJECTED` con `rejectedAt`, `rejectedByUserId` y `rejectionReason` para certificados pendientes que ADMIN decide no firmar.
 - `SecureFolder`, para carpetas de expedientes.
 - `SecureFile`, relacionado con `SecureFolder` y con soft delete auditado.

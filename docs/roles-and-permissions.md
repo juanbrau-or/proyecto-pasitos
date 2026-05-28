@@ -29,8 +29,9 @@ Usuario sin sesion. Solo puede verificar certificados por ID y descargar el PDF 
 | Descargar PDF de certificado firmado | Si | Si | Si | Si |
 | Firmar certificado individual | Si | No | No | No |
 | Firmar certificados en lote | Si | No | No | No |
+| Rechazar certificados pendientes | Si | No | No | No |
 | Revocar certificados | Si | No | No | No |
-| Eliminar certificados pendientes o revocados | Si | No | No | No |
+| Eliminar certificados pendientes, rechazados o revocados | Si | No | No | No |
 | Crear documentos | Si | Si | No | No |
 | Ver documentos | Si | Si | Si | No |
 | Firmar documentos | Si | No | No | No |

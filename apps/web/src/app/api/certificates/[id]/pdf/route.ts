@@ -13,6 +13,9 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   if (certificate.status === "PENDING_SIGNATURE") {
     return NextResponse.json({ error: "Certificate pending signature" }, { status: 409 });
   }
+  if (certificate.status === "REJECTED" || certificate.rejectedAt) {
+    return NextResponse.json({ error: "Certificate rejected" }, { status: 409 });
+  }
   if (certificate.status === "REVOKED" || certificate.revokedAt) {
     return NextResponse.json({ error: "Certificate revoked" }, { status: 410 });
   }

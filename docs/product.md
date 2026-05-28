@@ -14,7 +14,7 @@ El sistema prioriza claridad operativa sobre complejidad. Los flujos principales
 ## Modulos
 
 - **Resumen:** indicadores rapidos y eventos recientes.
-- **Certificados:** emision individual, emision en lote, descarga de PDF y verificacion por ID.
+- **Certificados:** emision individual con calificacion, emision en lote manual o CSV, firma/rechazo por ADMIN, descarga de PDF y verificacion por ID.
 - **Documentos:** creacion, firma GPG por ADMIN, rechazo e historial.
 - **Expedientes:** subida cifrada, metadatos, preview y descarga desencriptada para roles autorizados.
 - **Analitica:** datos agregados sin exponer informacion personal innecesaria.

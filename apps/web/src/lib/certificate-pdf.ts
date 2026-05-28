@@ -1,11 +1,13 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import QRCode from "qrcode";
+import { formatGrade, type GradeValue } from "@/lib/certificate-batch";
 import { truncateMiddle } from "@/lib/hash";
 
 export interface CertificatePdfData {
   id: string;
   studentName: string;
   course: string;
+  grade: GradeValue;
   issueDate: Date;
   expiresAt?: Date | null;
   contentHash: string;
@@ -75,25 +77,26 @@ export async function generateCertificatePdf(data: CertificatePdfData): Promise<
 
   page.drawText(`Emision: ${dateText(data.issueDate)}`, { x: 118, y: 225, size: 12, font: regular, color: rgb(0.28, 0.28, 0.34) });
   page.drawText(`Vencimiento: ${dateText(data.expiresAt)}`, { x: 118, y: 204, size: 12, font: regular, color: rgb(0.28, 0.28, 0.34) });
+  page.drawText(`Calificacion: ${formatGrade(data.grade)}`, { x: 118, y: 183, size: 12, font: bold, color: rgb(0.03, 0.45, 0.68) });
   page.drawText("Firma criptografica GPG institucional", {
     x: 118,
-    y: 155,
+    y: 148,
     size: 12,
     font: bold,
     color: rgb(0.66, 0.39, 0.84),
   });
-  page.drawLine({ start: { x: 118, y: 142 }, end: { x: 360, y: 142 }, thickness: 1.1, color: rgb(0.16, 0.43, 0.95) });
-  page.drawText(`ID: ${data.id}`, { x: 118, y: 116, size: 9, font: regular, color: rgb(0.32, 0.31, 0.36) });
+  page.drawLine({ start: { x: 118, y: 135 }, end: { x: 360, y: 135 }, thickness: 1.1, color: rgb(0.16, 0.43, 0.95) });
+  page.drawText(`ID: ${data.id}`, { x: 118, y: 111, size: 9, font: regular, color: rgb(0.32, 0.31, 0.36) });
   page.drawText(`Huella: ${truncateMiddle(data.contentHash, 18, 12)}`, {
     x: 118,
-    y: 99,
+    y: 94,
     size: 8.5,
     font: regular,
     color: rgb(0.32, 0.31, 0.36),
   });
   page.drawText(`Algoritmo: ${data.signatureAlgorithm ?? "Pendiente"}`, {
     x: 118,
-    y: 83,
+    y: 78,
     size: 8.5,
     font: regular,
     color: rgb(0.32, 0.31, 0.36),

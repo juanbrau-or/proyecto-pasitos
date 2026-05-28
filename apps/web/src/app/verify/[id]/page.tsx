@@ -1,6 +1,7 @@
 import { Download, ShieldAlert, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { StatusPill } from "@/components/ui/status-pill";
+import { formatGrade } from "@/lib/certificate-batch";
 import { certificateStatus, certificateStatusLabel, verifyCertificateCryptography } from "@/lib/certificates";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -29,6 +30,8 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
   let cryptoStatus = "No verificada en vivo";
   if (status === "PENDING_SIGNATURE") {
     cryptoStatus = "Este certificado existe, pero aun no ha sido firmado institucionalmente.";
+  } else if (status === "REJECTED") {
+    cryptoStatus = "Este certificado fue rechazado y no cuenta con firma institucional.";
   } else if (status === "REVOKED") {
     cryptoStatus = "Este certificado fue revocado.";
   } else {
@@ -44,6 +47,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
     VALID: "Este certificado esta firmado institucionalmente y vigente.",
     EXPIRED: "Este certificado fue emitido, pero esta vencido.",
     REVOKED: "Este certificado fue revocado.",
+    REJECTED: "Este certificado fue rechazado y no cuenta con firma institucional.",
     DELETED: "Certificado no encontrado.",
     NOT_FOUND: "Certificado no encontrado.",
   }[status];
@@ -68,6 +72,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
             <p><strong>ID:</strong> <span className="hash">{certificate.id}</span></p>
             <p><strong>Emision:</strong> {formatDate(certificate.issueDate)}</p>
             <p><strong>Vencimiento:</strong> {certificate.expiresAt ? formatDate(certificate.expiresAt) : "Sin vencimiento"}</p>
+            <p><strong>Calificacion:</strong> {formatGrade(certificate.grade)}</p>
             <p><strong>Firma:</strong> {cryptoStatus}</p>
             <p><strong>Firmado el:</strong> {certificate.signedAt ? formatDateTime(certificate.signedAt) : "Pendiente"}</p>
           </div>

@@ -43,7 +43,16 @@ Usuario sin sesion. Solo puede verificar certificados por ID y descargar el PDF 
 | Descargar expediente desencriptado | Si | Si | No | No |
 | Eliminar expedientes cifrados | Si | Solo propios | No | No |
 | Ver auditoria | Si | No | No | No |
+| Ver usuarios | Si | No | No | No |
+| Crear usuarios | Si | No | No | No |
+| Desactivar usuarios | Si | No | No | No |
 | Administrar usuarios/roles | Si | No | No | No |
+
+## Usuarios
+
+La administracion de usuarios esta disponible en `/dashboard/users` y solo aparece en navegacion para `ADMIN`.
+
+Las acciones server-side vuelven a validar `MANAGE_USERS` aunque la UI o el middleware ya oculten la seccion. Al crear usuarios se normaliza el correo a lowercase, se rechazan correos duplicados, se valida password temporal minima de 8 caracteres y se guarda un hash, no la password en texto plano.
 
 ## Fuente tecnica
 

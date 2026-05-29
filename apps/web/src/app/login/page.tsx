@@ -35,19 +35,20 @@ export default async function LoginPage({
           <input type="hidden" name="next" value={params.next ?? "/dashboard"} />
           <div className="field">
             <label htmlFor="email">Correo</label>
-            <input id="email" name="email" type="email" autoComplete="email" required placeholder="admin@pasitos.local" />
+            <input id="email" name="email" type="email" autoComplete="email" required placeholder="admin1@pasitos.local" />
           </div>
           <div className="field">
             <label htmlFor="password">Contrasena</label>
-            <input id="password" name="password" type="password" autoComplete="current-password" required placeholder="Pasitos2026!" />
+            <input id="password" name="password" type="password" autoComplete="current-password" required placeholder="pasitos-admin-1" />
           </div>
           <button className="button" type="submit">Entrar</button>
         </form>
 
-        <div className="card" style={{ marginTop: 18, boxShadow: "none", background: "var(--surface-soft)" }}>
+        <div style={{ marginTop: 18, border: "1px solid var(--line)", borderRadius: 8, padding: 14, background: "var(--surface-soft)" }}>
           <p style={{ margin: "0 0 8px", fontWeight: 800 }}>Usuarios demo</p>
-          <p className="page-description" style={{ margin: 0 }}>admin@pasitos.local, staff@pasitos.local o lector@pasitos.local</p>
-          <p className="page-description" style={{ marginTop: 4 }}>Contrasena: Pasitos2026!</p>
+          <p className="page-description" style={{ margin: 0 }}>admin1@pasitos.local / pasitos-admin-1</p>
+          <p className="page-description" style={{ marginTop: 4 }}>staff1@pasitos.local / pasitos-staff-1</p>
+          <p className="page-description" style={{ marginTop: 4 }}>lector1@pasitos.local / pasitos-lector-1</p>
         </div>
       </section>
     </main>

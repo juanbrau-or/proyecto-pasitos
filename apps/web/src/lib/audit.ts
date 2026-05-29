@@ -27,6 +27,9 @@ export type AuditAction =
   | "SECURE_FILE_METADATA_READ"
   | "ANALYTICS_READ"
   | "AUDIT_READ"
+  | "CREATE_USER"
+  | "DISABLE_USER"
+  | "ENABLE_USER"
   | "PERMISSION_DENIED";
 
 export interface AuditActor {

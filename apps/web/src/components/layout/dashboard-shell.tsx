@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardSignature, FileArchive, Gauge, LogOut, ScrollText, ShieldCheck, Stamp } from "lucide-react";
+import { BarChart3, ClipboardSignature, FileArchive, Gauge, LogOut, ScrollText, ShieldCheck, Stamp, Users } from "lucide-react";
 import Link from "next/link";
 import { logoutAction } from "@/app/actions/auth";
 import { can, navItems, roleLabels } from "@/lib/rbac";
@@ -11,6 +11,7 @@ const icons: Record<string, React.ReactNode> = {
   Expedientes: <FileArchive size={18} />,
   Analitica: <BarChart3 size={18} />,
   Auditoria: <ScrollText size={18} />,
+  Usuarios: <Users size={18} />,
 };
 
 export function DashboardShell({ user, children }: { user: CurrentUser; children: React.ReactNode }) {

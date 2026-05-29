@@ -59,7 +59,7 @@ export async function uploadSecureFile(input: {
   }
 
   const id = randomId("file");
-  const folderId = await resolveActiveFolderId(input.folderId);
+  const folderId = await resolveActiveFolderId(input.folderId, actor.id);
   const encrypted = encryptBuffer(input.buffer);
   const storageKey = secureFileStorageKey(id);
   await writePrivateFile(storageKey, encrypted.encrypted);
@@ -93,7 +93,17 @@ export async function uploadSecureFile(input: {
   return secureFile;
 }
 
-export async function ensureDefaultSecureFolder(): Promise<{ id: string; name: string }> {
+async function defaultFolderCreatorId(fallbackUserId?: string): Promise<string> {
+  if (fallbackUserId) return fallbackUserId;
+  const admin = await prisma.user.findFirst({
+    where: { role: "ADMIN", active: true },
+    orderBy: { createdAt: "asc" },
+    select: { id: true },
+  });
+  return admin?.id ?? "system";
+}
+
+export async function ensureDefaultSecureFolder(createdByUserId?: string): Promise<{ id: string; name: string }> {
   const existing = await prisma.secureFolder.findUnique({
     where: { id: DEFAULT_SECURE_FOLDER_ID },
     select: { id: true, name: true, deletedAt: true },
@@ -114,7 +124,7 @@ export async function ensureDefaultSecureFolder(): Promise<{ id: string; name: s
       id: DEFAULT_SECURE_FOLDER_ID,
       name: DEFAULT_SECURE_FOLDER_NAME,
       description: "Carpeta default para expedientes cifrados.",
-      createdByUserId: "system",
+      createdByUserId: await defaultFolderCreatorId(createdByUserId),
     },
     select: { id: true, name: true },
   });
@@ -128,9 +138,9 @@ export async function backfillDefaultFolder(): Promise<void> {
   });
 }
 
-async function resolveActiveFolderId(folderId: string | null | undefined): Promise<string> {
+async function resolveActiveFolderId(folderId: string | null | undefined, actorId: string): Promise<string> {
   const requested = folderId?.trim();
-  if (!requested) return (await ensureDefaultSecureFolder()).id;
+  if (!requested) return (await ensureDefaultSecureFolder(actorId)).id;
 
   const folder = await prisma.secureFolder.findFirst({
     where: { id: requested, deletedAt: null },
@@ -195,7 +205,7 @@ export async function moveSecureFile(fileId: string, folderId: string, actor: Au
     throw new Error("No tienes permisos para mover expedientes.");
   }
 
-  const targetFolderId = await resolveActiveFolderId(folderId);
+  const targetFolderId = await resolveActiveFolderId(folderId, actor.id);
   const secureFile = await prisma.secureFile.findFirst({ where: { id: fileId, deletedAt: null } });
   if (!secureFile) throw new Error("Expediente no encontrado.");
 

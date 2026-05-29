@@ -13,6 +13,8 @@ const variants: Record<string, string> = {
   SUCCESS: "bg-emerald-50 text-emerald-800 ring-emerald-200",
   DENIED: "bg-rose-50 text-rose-800 ring-rose-200",
   ERROR: "bg-amber-50 text-amber-800 ring-amber-200",
+  ACTIVE: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  INACTIVE: "bg-slate-100 text-slate-700 ring-slate-200",
 };
 
 export function StatusPill({ value, children }: { value: string; children: React.ReactNode }) {

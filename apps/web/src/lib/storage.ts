@@ -4,14 +4,14 @@ import path from "path";
 function storageRoot(): string {
   const configured = process.env.PASITOS_STORAGE_ROOT;
   if (!configured || configured === ".pasitos-storage/private") {
-    return path.join(process.cwd(), ".pasitos-storage", "private");
+    return path.join(/*turbopackIgnore: true*/ process.cwd(), ".pasitos-storage", "private");
   }
   return path.resolve(/*turbopackIgnore: true*/ process.cwd(), configured);
 }
 
 function resolveStorageKey(storageKey: string): string {
   const root = storageRoot();
-  const target = path.resolve(root, storageKey);
+  const target = path.resolve(root, /*turbopackIgnore: true*/ storageKey);
   const relative = path.relative(root, target);
   if (relative.startsWith("..") || path.isAbsolute(relative)) {
     throw new Error("Invalid storage key");

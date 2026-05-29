@@ -11,9 +11,9 @@ Sistema administrativo para certificados digitales, firma criptografica GPG, exp
    ```
 3. Prepara la base demo:
    ```bash
-   pnpm db:generate
-   pnpm db:push
-   pnpm db:seed
+   pnpm --filter web db:generate
+   pnpm --filter web db:push
+   pnpm --filter web db:seed
    ```
 4. Arranca el servicio de firma:
    ```bash
@@ -30,8 +30,8 @@ Sistema administrativo para certificados digitales, firma criptografica GPG, exp
 
 Usuarios demo:
 
-- `admin@pasitos.local` / `Pasitos2026!`
-- `staff@pasitos.local` / `Pasitos2026!`
-- `lector@pasitos.local` / `Pasitos2026!`
+- `admin1@pasitos.local` / `pasitos-admin-1`
+- `staff1@pasitos.local` / `pasitos-staff-1`
+- `lector1@pasitos.local` / `pasitos-lector-1`
 
 Documentacion principal en `docs/`.

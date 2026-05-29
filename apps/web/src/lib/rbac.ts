@@ -123,6 +123,7 @@ export const navItems: Array<{
   { href: "/dashboard/files", label: "Expedientes", permission: "VIEW_FILE_METADATA" },
   { href: "/dashboard/analytics", label: "Analitica", permission: "VIEW_ANALYTICS" },
   { href: "/dashboard/audit", label: "Auditoria", permission: "VIEW_AUDIT" },
+  { href: "/dashboard/users", label: "Usuarios", permission: "MANAGE_USERS" },
 ];
 
 export function permissionForPath(pathname: string): Permission | null {
@@ -132,5 +133,6 @@ export function permissionForPath(pathname: string): Permission | null {
   if (pathname.startsWith("/dashboard/files")) return "VIEW_FILE_METADATA";
   if (pathname.startsWith("/dashboard/analytics")) return "VIEW_ANALYTICS";
   if (pathname.startsWith("/dashboard/audit")) return "VIEW_AUDIT";
+  if (pathname.startsWith("/dashboard/users")) return "MANAGE_USERS";
   return null;
 }

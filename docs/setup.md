@@ -26,10 +26,19 @@ Para produccion cambia al menos:
 
 ```bash
 pnpm install
-pnpm db:generate
-pnpm db:push
-pnpm db:seed
+pnpm --filter web db:generate
+pnpm --filter web db:push
+pnpm --filter web db:seed
 ```
+
+El proyecto demo usa SQLite en `apps/web/prisma/dev.db`. Para regenerar una base local desde cero en desarrollo:
+
+```bash
+pnpm --filter web prisma db push --force-reset
+pnpm --filter web db:seed
+```
+
+Ese reset es destructivo y borra datos locales. No lo ejecutes contra una base con informacion que necesites conservar.
 
 ## Servicio de firma
 
@@ -57,9 +66,29 @@ Abre `http://localhost:3000`.
 
 ## Usuarios demo
 
-- ADMIN: `admin@pasitos.local` / `Pasitos2026!`
-- STAFF: `staff@pasitos.local` / `Pasitos2026!`
-- LECTOR: `lector@pasitos.local` / `Pasitos2026!`
+- ADMIN: `admin1@pasitos.local` / `pasitos-admin-1`
+- ADMIN: `admin2@pasitos.local` / `pasitos-admin-2`
+- ADMIN: `admin3@pasitos.local` / `pasitos-admin-3`
+- STAFF: `staff1@pasitos.local` / `pasitos-staff-1`
+- STAFF: `staff2@pasitos.local` / `pasitos-staff-2`
+- STAFF: `staff3@pasitos.local` / `pasitos-staff-3`
+- LECTOR: `lector1@pasitos.local` / `pasitos-lector-1`
+- LECTOR: `lector2@pasitos.local` / `pasitos-lector-2`
+- LECTOR: `lector3@pasitos.local` / `pasitos-lector-3`
+
+Estos usuarios son solo para desarrollo local/demo. Las passwords no se guardan en texto plano; el seed usa hashes `scrypt`.
+
+## Consultar usuarios existentes
+
+La forma recomendada desde la app es entrar como ADMIN y abrir `/dashboard/users`.
+
+Tambien puedes usar Prisma Studio:
+
+```bash
+pnpm --filter web db:studio
+```
+
+Abre el modelo `User` para consultar usuarios, roles, estado activo y fecha de creacion. Para mas opciones consulta `docs/users.md`.
 
 ## Flujo de prueba rapido
 

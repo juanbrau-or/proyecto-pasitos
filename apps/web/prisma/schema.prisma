@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider     = "sqlite"
+  url          = env("DATABASE_URL")
+  relationMode = "prisma"
 }
 
 model User {
@@ -16,6 +17,21 @@ model User {
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  issuedCertificates   Certificate[] @relation("CertificateIssuedBy")
+  createdCertificates  Certificate[] @relation("CertificateCreatedBy")
+  signedCertificates   Certificate[] @relation("CertificateSignedBy")
+  revokedCertificates  Certificate[] @relation("CertificateRevokedBy")
+  rejectedCertificates Certificate[] @relation("CertificateRejectedBy")
+  deletedCertificates  Certificate[] @relation("CertificateDeletedBy")
+  createdDocuments     Document[]    @relation("DocumentCreatedBy")
+  signedDocuments      Document[]    @relation("DocumentSignedBy")
+  rejectedDocuments    Document[]    @relation("DocumentRejectedBy")
+  createdSecureFiles   SecureFile[]  @relation("SecureFileCreatedBy")
+  deletedSecureFiles   SecureFile[]  @relation("SecureFileDeletedBy")
+  createdSecureFolders SecureFolder[] @relation("SecureFolderCreatedBy")
+  deletedSecureFolders SecureFolder[] @relation("SecureFolderDeletedBy")
+  auditLogs            AuditLog[]    @relation("AuditLogUser")
 
   @@map("users")
 }
@@ -49,10 +65,23 @@ model Certificate {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
+  issuedBy   User  @relation("CertificateIssuedBy", fields: [issuedByUserId], references: [id])
+  createdBy  User? @relation("CertificateCreatedBy", fields: [createdByUserId], references: [id])
+  signedBy   User? @relation("CertificateSignedBy", fields: [signedByUserId], references: [id])
+  revokedBy  User? @relation("CertificateRevokedBy", fields: [revokedByUserId], references: [id])
+  rejectedBy User? @relation("CertificateRejectedBy", fields: [rejectedByUserId], references: [id])
+  deletedBy  User? @relation("CertificateDeletedBy", fields: [deletedByUserId], references: [id])
+
   @@index([studentName])
   @@index([course])
   @@index([status])
   @@index([deletedAt])
+  @@index([issuedByUserId])
+  @@index([createdByUserId])
+  @@index([signedByUserId])
+  @@index([revokedByUserId])
+  @@index([rejectedByUserId])
+  @@index([deletedByUserId])
   @@map("certificates")
 }
 
@@ -74,7 +103,14 @@ model Document {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
+  createdBy  User  @relation("DocumentCreatedBy", fields: [createdByUserId], references: [id])
+  signedBy   User? @relation("DocumentSignedBy", fields: [signedByUserId], references: [id])
+  rejectedBy User? @relation("DocumentRejectedBy", fields: [rejectedByUserId], references: [id])
+
   @@index([status])
+  @@index([createdByUserId])
+  @@index([signedByUserId])
+  @@index([rejectedByUserId])
   @@map("documents")
 }
 
@@ -98,10 +134,14 @@ model SecureFile {
   updatedAt       DateTime @updatedAt
 
   folder SecureFolder? @relation(fields: [folderId], references: [id])
+  createdBy User        @relation("SecureFileCreatedBy", fields: [createdByUserId], references: [id])
+  deletedBy User?       @relation("SecureFileDeletedBy", fields: [deletedByUserId], references: [id])
 
   @@index([folderId])
   @@index([subjectName])
   @@index([deletedAt])
+  @@index([createdByUserId])
+  @@index([deletedByUserId])
   @@map("secure_files")
 }
 
@@ -116,8 +156,12 @@ model SecureFolder {
   updatedAt       DateTime  @updatedAt
 
   files SecureFile[]
+  createdBy User  @relation("SecureFolderCreatedBy", fields: [createdByUserId], references: [id])
+  deletedBy User? @relation("SecureFolderDeletedBy", fields: [deletedByUserId], references: [id])
 
   @@index([deletedAt])
+  @@index([createdByUserId])
+  @@index([deletedByUserId])
   @@map("secure_folders")
 }
 
@@ -133,8 +177,11 @@ model AuditLog {
   status       String
   detail       String?
 
+  user User? @relation("AuditLogUser", fields: [userId], references: [id])
+
   @@index([timestamp])
   @@index([action])
   @@index([status])
+  @@index([userId])
   @@map("audit_logs")
 }

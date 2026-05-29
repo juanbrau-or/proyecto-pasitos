@@ -4,8 +4,6 @@ import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 
 const prisma = new PrismaClient();
-const PASSWORD = "Pasitos2026!";
-
 function randomId(prefix) {
   return `${prefix}_${randomBytes(8).toString("hex")}`;
 }
@@ -153,33 +151,39 @@ async function main() {
   await prisma.certificate.deleteMany();
   await prisma.user.deleteMany();
 
-  const admin = await prisma.user.create({
-    data: {
-      id: "user_admin",
-      name: "Admin Pasitos",
-      email: "admin@pasitos.local",
-      passwordHash: hashPassword(PASSWORD),
-      role: "ADMIN",
-    },
-  });
-  const staff = await prisma.user.create({
-    data: {
-      id: "user_staff",
-      name: "Staff Pasitos",
-      email: "staff@pasitos.local",
-      passwordHash: hashPassword(PASSWORD),
-      role: "STAFF",
-    },
-  });
-  const lector = await prisma.user.create({
-    data: {
-      id: "user_lector",
-      name: "Lector Pasitos",
-      email: "lector@pasitos.local",
-      passwordHash: hashPassword(PASSWORD),
-      role: "LECTOR",
-    },
-  });
+  const demoUsers = [
+    { id: "user_admin1", name: "Admin Pasitos 1", email: "admin1@pasitos.local", password: "pasitos-admin-1", role: "ADMIN" },
+    { id: "user_admin2", name: "Admin Pasitos 2", email: "admin2@pasitos.local", password: "pasitos-admin-2", role: "ADMIN" },
+    { id: "user_admin3", name: "Admin Pasitos 3", email: "admin3@pasitos.local", password: "pasitos-admin-3", role: "ADMIN" },
+    { id: "user_staff1", name: "Staff Pasitos 1", email: "staff1@pasitos.local", password: "pasitos-staff-1", role: "STAFF" },
+    { id: "user_staff2", name: "Staff Pasitos 2", email: "staff2@pasitos.local", password: "pasitos-staff-2", role: "STAFF" },
+    { id: "user_staff3", name: "Staff Pasitos 3", email: "staff3@pasitos.local", password: "pasitos-staff-3", role: "STAFF" },
+    { id: "user_lector1", name: "Lector Pasitos 1", email: "lector1@pasitos.local", password: "pasitos-lector-1", role: "LECTOR" },
+    { id: "user_lector2", name: "Lector Pasitos 2", email: "lector2@pasitos.local", password: "pasitos-lector-2", role: "LECTOR" },
+    { id: "user_lector3", name: "Lector Pasitos 3", email: "lector3@pasitos.local", password: "pasitos-lector-3", role: "LECTOR" },
+  ];
+
+  const createdUsers = new Map();
+  for (const demoUser of demoUsers) {
+    const user = await prisma.user.create({
+      data: {
+        id: demoUser.id,
+        name: demoUser.name,
+        email: demoUser.email,
+        passwordHash: hashPassword(demoUser.password),
+        role: demoUser.role,
+      },
+    });
+    createdUsers.set(demoUser.id, user);
+  }
+
+  const admin = createdUsers.get("user_admin1");
+  const admin2 = createdUsers.get("user_admin2");
+  const admin3 = createdUsers.get("user_admin3");
+  const staff = createdUsers.get("user_staff1");
+  const staff2 = createdUsers.get("user_staff2");
+  const staff3 = createdUsers.get("user_staff3");
+  const lector = createdUsers.get("user_lector1");
 
   await createCertificate({
     id: "cert_demo_vigente_ana",
@@ -198,8 +202,8 @@ async function main() {
     grade: 88,
     issueDate: dateFromToday(-450),
     expiresAt: dateFromToday(-80),
-    actorId: staff.id,
-    signerId: admin.id,
+    actorId: staff2.id,
+    signerId: admin2.id,
   });
   await createCertificate({
     id: "cert_demo_sin_vencimiento_maria",
@@ -208,8 +212,8 @@ async function main() {
     grade: 100,
     issueDate: dateFromToday(-10),
     expiresAt: null,
-    actorId: admin.id,
-    signerId: admin.id,
+    actorId: admin3.id,
+    signerId: admin3.id,
   });
   await createCertificate({
     id: "cert_demo_pendiente_lucia",
@@ -218,7 +222,7 @@ async function main() {
     grade: 91.5,
     issueDate: dateFromToday(-3),
     expiresAt: dateFromToday(180),
-    actorId: staff.id,
+    actorId: staff2.id,
     signerId: admin.id,
     signed: false,
   });
@@ -229,8 +233,8 @@ async function main() {
     grade: 93.25,
     issueDate: dateFromToday(-60),
     expiresAt: dateFromToday(120),
-    actorId: staff.id,
-    signerId: admin.id,
+    actorId: staff3.id,
+    signerId: admin2.id,
     revoked: true,
   });
   await createCertificate({
@@ -240,8 +244,8 @@ async function main() {
     grade: 72,
     issueDate: dateFromToday(-5),
     expiresAt: dateFromToday(180),
-    actorId: staff.id,
-    signerId: admin.id,
+    actorId: staff3.id,
+    signerId: admin3.id,
     signed: false,
     rejected: true,
   });
@@ -303,7 +307,7 @@ async function main() {
       id: "folder_general",
       name: "General",
       description: "Carpeta default para expedientes cifrados.",
-      createdByUserId: "system",
+      createdByUserId: admin.id,
     },
   });
   const familyFolder = await prisma.secureFolder.create({
@@ -367,6 +371,38 @@ async function main() {
         userId: admin.id,
         userName: admin.name,
         userRole: admin.role,
+        action: "CREATE_USER",
+        resourceType: "user",
+        resourceId: admin2.id,
+        status: "SUCCESS",
+        detail: "Demo user creation audited for admin2@pasitos.local",
+      },
+      {
+        id: randomId("audit"),
+        userId: admin.id,
+        userName: admin.name,
+        userRole: admin.role,
+        action: "CREATE_USER",
+        resourceType: "user",
+        resourceId: staff2.id,
+        status: "SUCCESS",
+        detail: "Demo user creation audited for staff2@pasitos.local",
+      },
+      {
+        id: randomId("audit"),
+        userId: admin.id,
+        userName: admin.name,
+        userRole: admin.role,
+        action: "AUTH_LOGIN",
+        resourceType: "auth",
+        status: "SUCCESS",
+        detail: "Demo login event",
+      },
+      {
+        id: randomId("audit"),
+        userId: staff.id,
+        userName: staff.name,
+        userRole: staff.role,
         action: "AUTH_LOGIN",
         resourceType: "auth",
         status: "SUCCESS",
@@ -381,6 +417,17 @@ async function main() {
         resourceType: "certificate",
         status: "SUCCESS",
         detail: "Demo batch issuance",
+      },
+      {
+        id: randomId("audit"),
+        userId: admin2.id,
+        userName: admin2.name,
+        userRole: admin2.role,
+        action: "CERTIFICATE_SIGN",
+        resourceType: "certificate",
+        resourceId: "cert_demo_vencido_carlos",
+        status: "SUCCESS",
+        detail: "Demo certificate signed by second admin",
       },
       {
         id: randomId("audit"),
@@ -402,6 +449,17 @@ async function main() {
         resourceId: demoFileId,
         status: "SUCCESS",
         detail: "Demo encrypted file upload",
+      },
+      {
+        id: randomId("audit"),
+        userId: admin.id,
+        userName: admin.name,
+        userRole: admin.role,
+        action: "SECURE_FILE_PREVIEW",
+        resourceType: "secure_file",
+        resourceId: demoFileId,
+        status: "SUCCESS",
+        detail: "Demo encrypted file preview",
       },
       {
         id: randomId("audit"),

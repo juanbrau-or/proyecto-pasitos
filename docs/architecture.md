@@ -23,6 +23,7 @@ La app web implementa:
 - cifrado AES-256-GCM para expedientes;
 - carpetas internas para organizar expedientes cifrados.
 - parsing CSV local para emision masiva de certificados sin dependencia externa.
+- verificacion publica con tarjeta principal, detalles tecnicos colapsados y PDF inline/attachment.
 
 ## Servicio de firma
 
@@ -38,6 +39,8 @@ El servicio genera una llave GPG de desarrollo si no existe una llave secreta co
 ## Integracion
 
 La app web llama al servicio de firma mediante `SIGNING_SERVICE_URL` y envia `SIGNING_SERVICE_TOKEN` en `x-signing-token`. Los payloads se serializan de forma canonica antes de firmar o verificar.
+
+Para certificados, la app centraliza la serializacion en `buildCertificateCanonicalPayload` y deriva la huella con `calculateCertificateContentHash`. La verificacion reconstruye exactamente el mismo payload y distingue firma invalida de servicio GPG no disponible.
 
 ## Persistencia
 

@@ -31,6 +31,8 @@ pnpm --filter web db:push
 pnpm --filter web db:seed
 ```
 
+Para que los certificados demo firmados, vencidos y revocados tengan firmas GPG reales, inicia el servicio de firma antes de ejecutar `db:seed`. Si el servicio no esta disponible, el seed no crea firmas falsas: esos certificados quedan pendientes de firma.
+
 El proyecto demo usa SQLite en `apps/web/prisma/dev.db`. Para regenerar una base local desde cero en desarrollo:
 
 ```bash
@@ -94,7 +96,12 @@ Abre el modelo `User` para consultar usuarios, roles, estado activo y fecha de c
 
 1. Entra como STAFF y emite un certificado.
 2. Abre la liga publica de verificacion.
-3. Entra como ADMIN y firma un documento pendiente.
-4. Sube un expediente y abre preview.
-5. Entra como LECTOR para comprobar que solo ve metadatos.
-6. Entra como ADMIN y revisa Auditoria.
+3. Entra como ADMIN y firma el certificado pendiente.
+4. En `/verify/[id]`, revisa la tarjeta principal y abre `Mas informacion tecnica y criptografica`.
+5. Usa `Ver PDF` para abrirlo inline y `Descargar PDF` para forzar descarga.
+6. Entra como ADMIN y firma un documento pendiente.
+7. Sube un expediente y abre preview.
+8. Entra como LECTOR para comprobar que solo ve metadatos.
+9. Entra como ADMIN y revisa Auditoria.
+
+Si la verificacion publica muestra "firma no verificable", confirma que `services/signing` este corriendo, que `SIGNING_SERVICE_URL` apunte al puerto correcto y que `SIGNING_SERVICE_TOKEN` coincida entre la app web y el servicio.

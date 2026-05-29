@@ -231,7 +231,7 @@ export default async function CertificatesPage({
                     <td className="hash">{truncateMiddle(certificate.contentHash)}</td>
                     <td>
                       <div className="button-row">
-                        {canDownloadPdf ? <Link className="button" href={`/api/certificates/${certificate.id}/pdf`}><Download size={15} /> PDF</Link> : null}
+                        {canDownloadPdf ? <Link className="button" href={`/api/certificates/${certificate.id}/pdf?disposition=attachment`}><Download size={15} /> PDF</Link> : null}
                         <Link className="secondary-button" href={`/verify/${certificate.id}`}><ExternalLink size={15} /> Verificar</Link>
                         {canSign && status === "PENDING_SIGNATURE" ? (
                           <form action={signCertificatesAction}>

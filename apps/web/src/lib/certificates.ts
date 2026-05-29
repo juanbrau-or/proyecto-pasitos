@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { recordAudit, type AuditActor } from "@/lib/audit";
-import { normalizeGrade, type CertificateBatchStudent } from "@/lib/certificate-batch";
+import { normalizeGrade, type CertificateBatchStudent, type GradeValue } from "@/lib/certificate-batch";
 import { generateCertificatePdf, certificateVerificationUrl } from "@/lib/certificate-pdf";
 import { canonicalJson, randomId, sha256Hex } from "@/lib/hash";
 import { can } from "@/lib/rbac";
@@ -20,6 +20,38 @@ interface CertificateInput {
 export interface CertificateSignFailure {
   certificateId: string;
   message: string;
+}
+
+type DateLike = Date | string;
+
+interface CertificateCanonicalSource {
+  id?: string;
+  certificateId?: string;
+  studentName: string;
+  course: string;
+  grade: GradeValue;
+  issueDate: DateLike;
+  expiresAt?: DateLike | null;
+  contentHash?: string | null;
+}
+
+export interface CertificateCryptoVerification {
+  found: boolean;
+  valid: boolean;
+  status:
+    | "valid"
+    | "invalid"
+    | "not-found"
+    | "deleted"
+    | "revoked"
+    | "rejected"
+    | "pending-signature"
+    | "missing-signature"
+    | "content-hash-mismatch"
+    | "service-unavailable";
+  fingerprint?: string | null;
+  contentHashValid?: boolean;
+  expectedContentHash?: string;
 }
 
 function normalizeText(value: FormDataEntryValue | string | null | undefined): string {
@@ -65,36 +97,41 @@ export function certificateStatusLabel(status: CertificateStatus): string {
   }[status];
 }
 
-export function buildCertificateContent(input: {
-  certificateId: string;
-  studentName: string;
-  course: string;
-  grade: string;
-  issueDate: Date;
-  expiresAt?: Date | null;
-}) {
+function certificateId(input: CertificateCanonicalSource): string {
+  const id = input.certificateId ?? input.id;
+  if (!id) throw new Error("El ID del certificado es obligatorio para el payload canonico.");
+  return id;
+}
+
+function isoDate(value: DateLike, fieldName: string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    throw new Error(`Fecha invalida en ${fieldName}.`);
+  }
+  return date.toISOString();
+}
+
+export function buildCertificateCanonicalContent(input: CertificateCanonicalSource) {
   return {
-    certificateId: input.certificateId,
-    studentName: input.studentName,
-    course: input.course,
+    certificateId: certificateId(input),
+    studentName: input.studentName.trim(),
+    course: input.course.trim(),
     grade: normalizeGrade(input.grade),
-    issueDate: input.issueDate.toISOString(),
-    expiresAt: input.expiresAt ? input.expiresAt.toISOString() : null,
+    issueDate: isoDate(input.issueDate, "issueDate"),
+    expiresAt: input.expiresAt ? isoDate(input.expiresAt, "expiresAt") : null,
   };
 }
 
-export function buildCertificatePayload(input: {
-  certificateId: string;
-  studentName: string;
-  course: string;
-  grade: string;
-  issueDate: Date;
-  expiresAt?: Date | null;
-  contentHash: string;
-}) {
+export function calculateCertificateContentHash(input: CertificateCanonicalSource): string {
+  return sha256Hex(canonicalJson(buildCertificateCanonicalContent(input)));
+}
+
+export function buildCertificateCanonicalPayload(input: CertificateCanonicalSource) {
+  const content = buildCertificateCanonicalContent(input);
+  const contentHash = input.contentHash?.trim() || calculateCertificateContentHash(input);
   return {
-    ...buildCertificateContent(input),
-    contentHash: input.contentHash,
+    ...content,
+    contentHash,
   };
 }
 
@@ -118,7 +155,7 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
   }
 
   const id = randomId("cert");
-  const content = buildCertificateContent({
+  const content = buildCertificateCanonicalContent({
     certificateId: id,
     studentName,
     course,
@@ -126,11 +163,16 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
     issueDate: input.issueDate,
     expiresAt: input.expiresAt ?? null,
   });
-  const contentHash = sha256Hex(canonicalJson(content));
-  const payload = buildCertificatePayload({
-    ...content,
+  const contentHash = calculateCertificateContentHash({
+    certificateId: id,
+    studentName,
+    course,
+    grade,
     issueDate: input.issueDate,
     expiresAt: input.expiresAt ?? null,
+  });
+  const payload = buildCertificateCanonicalPayload({
+    ...content,
     contentHash,
   });
   const pdfStorageKey = certificatePdfStorageKey(id);
@@ -254,26 +296,53 @@ export async function ensureCertificatePdf(certificateId: string): Promise<Buffe
 
 export async function verifyCertificateCryptography(certificateId: string) {
   const certificate = await prisma.certificate.findUnique({ where: { id: certificateId } });
-  if (!certificate || certificate.deletedAt) return { found: false as const, valid: false, status: "not-found" };
+  if (!certificate) return { found: false as const, valid: false, status: "not-found" } satisfies CertificateCryptoVerification;
+  if (certificate.deletedAt || certificate.status === "DELETED") {
+    return { found: false as const, valid: false, status: "deleted" } satisfies CertificateCryptoVerification;
+  }
+  if (certificate.status === "REVOKED" || certificate.revokedAt) {
+    return { found: true as const, valid: false, status: "revoked" } satisfies CertificateCryptoVerification;
+  }
   if (certificate.status === "REJECTED" || certificate.rejectedAt) {
-    return { found: true as const, valid: false, status: "rejected" };
+    return { found: true as const, valid: false, status: "rejected" } satisfies CertificateCryptoVerification;
   }
-  if (certificate.status === "PENDING_SIGNATURE" || !certificate.signature) {
-    return { found: true as const, valid: false, status: "pending-signature" };
+  if (certificate.status === "PENDING_SIGNATURE") {
+    return { found: true as const, valid: false, status: "pending-signature" } satisfies CertificateCryptoVerification;
+  }
+  if (!certificate.signature) {
+    return { found: true as const, valid: false, status: "missing-signature" } satisfies CertificateCryptoVerification;
   }
 
-  const payload = buildCertificatePayload({
-    certificateId: certificate.id,
-    studentName: certificate.studentName,
-    course: certificate.course,
-    grade: normalizeGrade(certificate.grade),
-    issueDate: certificate.issueDate,
-    expiresAt: certificate.expiresAt,
-    contentHash: certificate.contentHash,
-  });
+  const expectedContentHash = calculateCertificateContentHash(certificate);
+  if (expectedContentHash !== certificate.contentHash) {
+    return {
+      found: true as const,
+      valid: false,
+      status: "content-hash-mismatch",
+      contentHashValid: false,
+      expectedContentHash,
+    } satisfies CertificateCryptoVerification;
+  }
 
-  const verification = await verifyPayloadSignature(payload, certificate.signature);
-  return { found: true as const, valid: verification.valid, status: verification.status, fingerprint: verification.fingerprint };
+  const payload = buildCertificateCanonicalPayload(certificate);
+
+  try {
+    const verification = await verifyPayloadSignature(payload, certificate.signature);
+    return {
+      found: true as const,
+      valid: verification.valid,
+      status: verification.valid ? "valid" : "invalid",
+      fingerprint: verification.fingerprint,
+      contentHashValid: true,
+    } satisfies CertificateCryptoVerification;
+  } catch {
+    return {
+      found: true as const,
+      valid: false,
+      status: "service-unavailable",
+      contentHashValid: true,
+    } satisfies CertificateCryptoVerification;
+  }
 }
 
 async function signOnePendingCertificate(certificateId: string, actor: AuditActor): Promise<{ ok: true } | { ok: false; message: string }> {
@@ -304,14 +373,10 @@ async function signOnePendingCertificate(certificateId: string, actor: AuditActo
     return { ok: false, message };
   }
 
-  const payload = buildCertificatePayload({
-    certificateId: certificate.id,
-    studentName: certificate.studentName,
-    course: certificate.course,
-    grade: normalizeGrade(certificate.grade),
-    issueDate: certificate.issueDate,
-    expiresAt: certificate.expiresAt,
-    contentHash: certificate.contentHash,
+  const contentHash = calculateCertificateContentHash(certificate);
+  const payload = buildCertificateCanonicalPayload({
+    ...certificate,
+    contentHash,
   });
   const signed = await signPayload(payload);
   const signedAt = new Date(signed.signedAt);
@@ -319,6 +384,7 @@ async function signOnePendingCertificate(certificateId: string, actor: AuditActo
   const updated = await prisma.certificate.update({
     where: { id: certificate.id },
     data: {
+      contentHash,
       signature: signed.signature,
       signatureAlgorithm: signed.algorithm,
       signingKeyId: signed.keyFingerprint,

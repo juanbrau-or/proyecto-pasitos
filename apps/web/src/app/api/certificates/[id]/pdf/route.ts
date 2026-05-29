@@ -4,8 +4,9 @@ import { prisma } from "@/lib/db/prisma";
 import { recordAudit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 
-export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
+  const disposition = request.nextUrl.searchParams.get("disposition") === "inline" ? "inline" : "attachment";
   const certificate = await prisma.certificate.findUnique({ where: { id } });
   if (!certificate || certificate.deletedAt) {
     return NextResponse.json({ error: "Certificate not found" }, { status: 404 });
@@ -26,17 +27,20 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   const actor = await getCurrentUser();
   await recordAudit({
     actor,
-    action: "CERTIFICATE_PDF_DOWNLOAD",
+    action: disposition === "inline" ? "CERTIFICATE_PDF_INLINE_VIEW" : "CERTIFICATE_PDF_DOWNLOAD",
     resourceType: "certificate",
     resourceId: id,
     status: "SUCCESS",
-    detail: actor ? "Authenticated PDF download" : "Public PDF download from verification flow",
+    detail: actor
+      ? `Authenticated PDF ${disposition}`
+      : `Public PDF ${disposition} from verification flow`,
   });
 
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       "content-type": "application/pdf",
-      "content-disposition": `attachment; filename="pasitos-certificado-${id}.pdf"`,
+      "content-disposition": `${disposition}; filename="pasitos-certificado-${id}.pdf"`,
+      "x-content-type-options": "nosniff",
       "cache-control": "private, max-age=60",
     },
   });

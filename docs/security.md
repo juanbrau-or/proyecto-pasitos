@@ -22,6 +22,8 @@ RBAC se valida en tres capas:
 
 Los certificados y documentos no usan solo un hash interno. La app crea un payload canonico, calcula `contentHash` y solicita una firma GPG detached al servicio Python con `python-gnupg`.
 
+En certificados, `buildCertificateCanonicalPayload` es la fuente de verdad para reconstruir el payload firmado. La misma serializacion se usa al firmar y verificar. `calculateCertificateContentHash` deriva la huella desde el contenido canonico sin incluir la firma.
+
 En certificados, el payload canonico incluye:
 
 - ID;
@@ -42,6 +44,8 @@ Se guarda:
 - usuario firmante;
 - fecha de firma.
 
+La serializacion es determinista: llaves ordenadas, fechas ISO, calificacion normalizada, `expiresAt: null` cuando no hay vencimiento y sin campos volatiles como `signedAt` o la propia firma.
+
 ## Certificados
 
 El certificado se valida por ID real. `/verify/[id]` busca el identificador solicitado y muestra:
@@ -54,11 +58,30 @@ El certificado se valida por ID real. `/verify/[id]` busca el identificador soli
 - no encontrado;
 - evidencia criptografica.
 
+La vista publica separa informacion humana de detalles tecnicos. La tarjeta principal muestra estado, persona, curso, calificacion, emision y vencimiento. La seccion colapsada `Mas informacion tecnica y criptografica` muestra hash, algoritmo, firma, firmante, fingerprint, estado interno y motivos de rechazo o revocacion cuando aplica.
+
+La verificacion GPG distingue estos casos:
+
+- firma valida;
+- firma invalida;
+- hash de contenido inconsistente;
+- firma ausente;
+- certificado pendiente/rechazado/revocado;
+- servicio GPG no disponible.
+
+Si el servicio GPG no responde, la UI no reporta "firma invalida"; reporta "firma no verificable" para no confundir indisponibilidad operativa con una firma incorrecta.
+
 STAFF puede crear certificados, pero no puede firmarlos. Esos registros quedan en `PENDING_SIGNATURE` y no se consideran validos publicamente. Solo ADMIN puede disparar la firma GPG, tanto individual como masiva.
 
 ADMIN tambien puede rechazar certificados pendientes con motivo obligatorio. El estado `REJECTED` conserva trazabilidad interna, no genera PDF y se muestra publicamente como certificado sin firma institucional.
 
 Un certificado firmado activo no se elimina directamente porque el PDF y la firma pueden haber circulado fuera del sistema. El flujo seguro es revocar primero con motivo y despues aplicar soft delete si se creo por error. La verificacion publica trata los certificados eliminados como no encontrados, pero la auditoria conserva la trazabilidad interna.
+
+La ruta de PDF acepta `disposition=inline` para vista en navegador y `disposition=attachment` para descarga. Solo entrega PDF cuando el certificado esta firmado y no esta pendiente, rechazado, revocado ni eliminado.
+
+## Seeds y firmas demo
+
+Los seeds no deben guardar firmas falsas en certificados marcados como `SIGNED`. Si el servicio GPG esta disponible, el seed crea certificados firmados reales. Si no esta disponible, los ejemplos que requerian firma se dejan como `PENDING_SIGNATURE` en vez de simular una firma. Esto evita falsos errores de "firma GPG no valida" en la verificacion publica.
 
 ## Expedientes cifrados
 
@@ -85,6 +108,7 @@ Se auditan operaciones sensibles:
 - firma individual y masiva de certificados;
 - rechazo de certificados pendientes;
 - revocacion y eliminacion de certificados;
+- visualizacion inline y descarga de PDF de certificados;
 - creacion, firma y rechazo de documentos;
 - creacion de carpetas de expedientes;
 - movimiento de expedientes entre carpetas;

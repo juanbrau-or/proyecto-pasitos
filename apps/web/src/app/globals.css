@@ -435,6 +435,120 @@ select {
   width: min(100%, 520px);
 }
 
+.verify-result-card {
+  width: min(100%, 900px);
+  display: grid;
+  gap: 20px;
+}
+
+.verify-primary {
+  display: grid;
+  gap: 18px;
+}
+
+.verify-primary-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.verify-mark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--purple-dark);
+  background: var(--surface-soft);
+}
+
+.certificate-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.certificate-summary div {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: #fff;
+}
+
+.certificate-summary dt {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.certificate-summary dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.verify-headline {
+  margin: 10px 0 0;
+  color: var(--purple-dark);
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.verification-line {
+  margin: 0;
+  border-left: 4px solid var(--blue);
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #edf4ff;
+  color: #1d4ed8;
+  font-weight: 800;
+}
+
+.technical-details {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.technical-details summary {
+  cursor: pointer;
+  color: var(--purple-dark);
+  font-weight: 800;
+}
+
+.technical-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.technical-note {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--surface-soft);
+}
+
+.signature-box {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: #fff;
+  color: #51495f;
+  font-size: 12px;
+}
+
 .preview-frame {
   width: 100%;
   min-height: 460px;
@@ -463,6 +577,8 @@ select {
 
   .grid-2,
   .grid-3,
+  .certificate-summary,
+  .technical-grid,
   .home-actions {
     grid-template-columns: 1fr;
   }

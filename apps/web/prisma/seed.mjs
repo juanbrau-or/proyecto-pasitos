@@ -79,17 +79,13 @@ async function signPayload(payload) {
       signal: AbortSignal.timeout(5000),
     });
     if (response.ok) return response.json();
-  } catch {
-    // The signing service can be started after seeding in local demos.
+    console.warn(`Signing service returned HTTP ${response.status}; demo record will not be marked as signed.`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown error";
+    console.warn(`Signing service unavailable (${message}); demo record will not be marked as signed.`);
   }
 
-  return {
-    payload: canonical,
-    signature: `-----BEGIN PGP SIGNATURE-----\nDEMO-SIGNATURE-${sha256Hex(canonical).slice(0, 32)}\n-----END PGP SIGNATURE-----`,
-    algorithm: "GPG detached signature / SHA256 (demo fallback)",
-    keyFingerprint: "DEMO-FINGERPRINT",
-    signedAt: new Date().toISOString(),
-  };
+  return null;
 }
 
 function storageRoot() {
@@ -114,6 +110,8 @@ async function createCertificate({ id, studentName, course, grade, issueDate, ex
   const contentHash = sha256Hex(canonicalJson(content));
   const shouldSign = signed && !rejected;
   const signedPayload = shouldSign ? await signPayload({ ...content, contentHash }) : null;
+  const hasSignature = Boolean(signedPayload);
+  const status = rejected ? "REJECTED" : revoked && hasSignature ? "REVOKED" : hasSignature ? "SIGNED" : "PENDING_SIGNATURE";
   return prisma.certificate.create({
     data: {
       id,
@@ -126,16 +124,16 @@ async function createCertificate({ id, studentName, course, grade, issueDate, ex
       signature: signedPayload?.signature ?? null,
       signatureAlgorithm: signedPayload?.algorithm ?? null,
       signingKeyId: signedPayload?.keyFingerprint ?? null,
-      signedByUserId: signedPayload ? signerId : null,
-      signedAt: signedPayload ? new Date(signedPayload.signedAt) : null,
+      signedByUserId: hasSignature ? signerId : null,
+      signedAt: hasSignature ? new Date(signedPayload.signedAt) : null,
       issuedByUserId: actorId,
       createdByUserId: actorId,
-      status: revoked ? "REVOKED" : rejected ? "REJECTED" : signed ? "SIGNED" : "PENDING_SIGNATURE",
+      status,
       pdfStorageKey: `certificates/pasitos-certificado-${id}.pdf`,
       qrCodeUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/verify/${id}`,
-      revokedAt: revoked ? dateFromToday(-1) : null,
-      revokedByUserId: revoked ? signerId : null,
-      revocationReason: revoked ? "Revocado en datos demo para probar el flujo publico." : null,
+      revokedAt: status === "REVOKED" ? dateFromToday(-1) : null,
+      revokedByUserId: status === "REVOKED" ? signerId : null,
+      revocationReason: status === "REVOKED" ? "Revocado en datos demo para probar el flujo publico." : null,
       rejectedAt: rejected ? dateFromToday(-1) : null,
       rejectedByUserId: rejected ? signerId : null,
       rejectionReason: rejected ? "Rechazado en datos demo para probar el flujo publico." : null,
@@ -255,6 +253,7 @@ async function main() {
   const signedDocContent = "Documento institucional demo para acreditar una colaboracion comunitaria.";
   const signedDocHash = sha256Hex(canonicalJson({ documentId: signedDocId, title: signedDocTitle, content: signedDocContent }));
   const signedDocSignature = await signPayload(documentPayload(signedDocId, signedDocTitle, signedDocContent, signedDocHash));
+  const signedDocStatus = signedDocSignature ? "SIGNED" : "PENDING_SIGNATURE";
 
   await prisma.document.createMany({
     data: [
@@ -270,13 +269,13 @@ async function main() {
         id: signedDocId,
         title: signedDocTitle,
         content: signedDocContent,
-        status: "SIGNED",
+        status: signedDocStatus,
         contentHash: signedDocHash,
-        signature: signedDocSignature.signature,
-        signatureAlgorithm: signedDocSignature.algorithm,
-        signingKeyId: signedDocSignature.keyFingerprint,
-        signedByUserId: admin.id,
-        signedAt: new Date(signedDocSignature.signedAt),
+        signature: signedDocSignature?.signature ?? null,
+        signatureAlgorithm: signedDocSignature?.algorithm ?? null,
+        signingKeyId: signedDocSignature?.keyFingerprint ?? null,
+        signedByUserId: signedDocSignature ? admin.id : null,
+        signedAt: signedDocSignature ? new Date(signedDocSignature.signedAt) : null,
         createdByUserId: staff.id,
       },
       {

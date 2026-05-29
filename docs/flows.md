@@ -62,12 +62,21 @@
 1. Usuario PUBLICO entra a `/verify`.
 2. Ingresa ID o escanea QR.
 3. `/verify/[id]` consulta exactamente ese ID.
-4. Si esta firmado, muestra vigente o vencido, datos visibles, calificacion, hash y firma.
-5. Si esta pendiente, informa que existe pero aun no fue firmado institucionalmente.
-6. Si esta rechazado, informa que no cuenta con firma institucional.
-7. Si esta revocado, informa que fue revocado.
-8. Si no existe o fue eliminado, muestra "No encontrado".
-9. El PDF solo se descarga cuando el certificado esta firmado y disponible.
+4. La primera tarjeta muestra una lectura simple: persona, estado, curso, calificacion, emision, vencimiento y mensaje de confianza.
+5. Si esta firmado y vigente, muestra "Certificado valido y vigente" y la firma institucional como valida cuando GPG confirma la firma.
+6. Si esta firmado pero vencido, muestra "Certificado firmado, pero vencido"; la firma puede seguir siendo valida aunque la constancia ya no este vigente.
+7. Si esta pendiente, informa que existe pero aun no fue firmado institucionalmente.
+8. Si esta rechazado, informa que no cuenta con firma institucional valida.
+9. Si esta revocado, informa que fue revocado.
+10. Si no existe o fue eliminado, muestra "No encontrado".
+11. La seccion `Mas informacion tecnica y criptografica` inicia colapsada y contiene ID, huella, algoritmo, firma, firmante, llave, estado GPG y estado interno.
+12. `Ver PDF` abre el certificado inline en otra pestana; `Descargar PDF` fuerza descarga.
+13. El PDF solo se ofrece cuando el certificado esta firmado y no esta pendiente, rechazado, revocado ni eliminado. Si esta vencido pero firmado, se puede consultar el PDF con el estado vencido visible en la pagina.
+14. Si el servicio GPG no esta disponible, la pagina muestra "firma no verificable" en lugar de marcarla como invalida.
+
+## Formularios con Server Actions
+
+Los formularios que usan una funcion en `action` dejan que React/Next configure `method` y `encType`. En particular, la emision CSV sigue enviando `FormData`, pero no declara manualmente `encType="multipart/form-data"` para evitar warnings de React.
 
 ## Firma de documentos
 

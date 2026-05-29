@@ -51,7 +51,7 @@ export function BatchCertificateForm({
   }
 
   return (
-    <form action={action} className="form-grid" encType="multipart/form-data">
+    <form action={action} className="form-grid">
       <div className="field">
         <label htmlFor="batchCourse">Curso o programa</label>
         <input id="batchCourse" name="course" required />

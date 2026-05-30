@@ -35,6 +35,10 @@ function normalizeGrade(value) {
   return numeric.toFixed(2).replace(/\.?0+$/, "");
 }
 
+function normalizeCanonicalGrade(value) {
+  return Number(normalizeGrade(value)).toFixed(2);
+}
+
 function hashPassword(password) {
   const salt = randomBytes(16).toString("base64url");
   const hash = scryptSync(password, salt, 64).toString("base64url");
@@ -48,14 +52,38 @@ function dateFromToday(days) {
   return date;
 }
 
-function certificateContent(certificateId, studentName, course, grade, issueDate, expiresAt) {
+function certificateContent(certificateId, studentName, course, grade, issueDate, expiresAt, createdByUserId) {
   return {
+    version: "certificate-content-v1",
     certificateId,
-    studentName,
-    course,
-    grade: normalizeGrade(grade),
+    studentName: studentName.trim(),
+    course: course.trim(),
+    grade: normalizeCanonicalGrade(grade),
     issueDate: issueDate.toISOString(),
     expiresAt: expiresAt ? expiresAt.toISOString() : null,
+    createdByUserId,
+  };
+}
+
+function certificateCanonicalPayload({ id, studentName, course, grade, issueDate, expiresAt, createdByUserId, signedByUserId, signedAt }) {
+  return canonicalJson({
+    version: "certificate-v1",
+    certificateId: id,
+    studentName: studentName.trim(),
+    course: course.trim(),
+    grade: normalizeCanonicalGrade(grade),
+    issueDate: issueDate.toISOString(),
+    expiresAt: expiresAt ? expiresAt.toISOString() : null,
+    createdByUserId,
+    signedByUserId,
+    signedAt: signedAt.toISOString(),
+  });
+}
+
+function signingServiceConfig() {
+  return {
+    serviceUrl: (process.env.SIGNING_SERVICE_URL ?? "http://127.0.0.1:8001").replace(/\/$/, ""),
+    token: process.env.SIGNING_SERVICE_TOKEN ?? "dev-internal-token",
   };
 }
 
@@ -64,9 +92,8 @@ function documentPayload(documentId, title, content, contentHash) {
 }
 
 async function signPayload(payload) {
-  const serviceUrl = (process.env.SIGNING_SERVICE_URL ?? "http://127.0.0.1:8001").replace(/\/$/, "");
-  const token = process.env.SIGNING_SERVICE_TOKEN ?? "dev-internal-token";
-  const canonical = canonicalJson(payload);
+  const { serviceUrl, token } = signingServiceConfig();
+  const canonical = typeof payload === "string" ? payload : canonicalJson(payload);
 
   try {
     const response = await fetch(`${serviceUrl}/sign`, {
@@ -88,6 +115,45 @@ async function signPayload(payload) {
   return null;
 }
 
+async function verifyPayloadSignature(payload, signature) {
+  const { serviceUrl, token } = signingServiceConfig();
+  const canonical = typeof payload === "string" ? payload : canonicalJson(payload);
+  const response = await fetch(`${serviceUrl}/verify-signature`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-signing-token": token,
+    },
+    body: JSON.stringify({ payload: canonical, signature }),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(`Signature verification failed with HTTP ${response.status}`);
+  return response.json();
+}
+
+async function signCertificatePayload(canonicalPayload) {
+  const signed = await signPayload(canonicalPayload);
+  if (!signed) return null;
+  if (signed.payload !== canonicalPayload) {
+    console.warn("Signing service returned a different payload; demo record will not be marked as signed.");
+    return null;
+  }
+
+  try {
+    const verification = await verifyPayloadSignature(canonicalPayload, signed.signature);
+    if (!verification.valid) {
+      console.warn(`Generated demo signature did not verify (${verification.status}); demo record will not be marked as signed.`);
+      return null;
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown verification error";
+    console.warn(`Could not verify generated demo signature (${message}); demo record will not be marked as signed.`);
+    return null;
+  }
+
+  return signed;
+}
+
 function storageRoot() {
   return path.resolve(process.cwd(), process.env.PASITOS_STORAGE_ROOT ?? "../../storage/private");
 }
@@ -106,12 +172,20 @@ function encryptBuffer(buffer) {
 
 async function createCertificate({ id, studentName, course, grade, issueDate, expiresAt, actorId, signerId, signed = true, revoked = false, rejected = false }) {
   const normalizedGrade = normalizeGrade(grade);
-  const content = certificateContent(id, studentName, course, normalizedGrade, issueDate, expiresAt);
+  const content = certificateContent(id, studentName, course, normalizedGrade, issueDate, expiresAt, actorId);
   const contentHash = sha256Hex(canonicalJson(content));
   const shouldSign = signed && !rejected;
-  const signedPayload = shouldSign ? await signPayload({ ...content, contentHash }) : null;
+  const signedAt = shouldSign ? new Date() : null;
+  const canonicalPayload = signedAt
+    ? certificateCanonicalPayload({ id, studentName, course, grade: normalizedGrade, issueDate, expiresAt, createdByUserId: actorId, signedByUserId: signerId, signedAt })
+    : null;
+  const canonicalPayloadHash = canonicalPayload ? sha256Hex(canonicalPayload) : null;
+  const signedPayload = canonicalPayload ? await signCertificatePayload(canonicalPayload) : null;
   const hasSignature = Boolean(signedPayload);
   const status = rejected ? "REJECTED" : revoked && hasSignature ? "REVOKED" : hasSignature ? "SIGNED" : "PENDING_SIGNATURE";
+  const storedCanonicalPayload = hasSignature ? canonicalPayload : null;
+  const storedCanonicalPayloadHash = hasSignature ? canonicalPayloadHash : null;
+  const storedContentHash = storedCanonicalPayloadHash ?? contentHash;
   return prisma.certificate.create({
     data: {
       id,
@@ -120,12 +194,14 @@ async function createCertificate({ id, studentName, course, grade, issueDate, ex
       grade: normalizedGrade,
       issueDate,
       expiresAt,
-      contentHash,
+      contentHash: storedContentHash,
+      canonicalPayload: storedCanonicalPayload,
+      canonicalPayloadHash: storedCanonicalPayloadHash,
       signature: signedPayload?.signature ?? null,
-      signatureAlgorithm: signedPayload?.algorithm ?? null,
+      signatureAlgorithm: signedPayload ? "GPG" : null,
       signingKeyId: signedPayload?.keyFingerprint ?? null,
       signedByUserId: hasSignature ? signerId : null,
-      signedAt: hasSignature ? new Date(signedPayload.signedAt) : null,
+      signedAt: hasSignature ? signedAt : null,
       issuedByUserId: actorId,
       createdByUserId: actorId,
       status,

@@ -31,8 +31,10 @@ function cryptoStatusLabel(verification: CertificateCryptoVerification): string 
       return "Firma GPG no valida";
     case "service-unavailable":
       return "Firma no verificable: servicio GPG no disponible";
-    case "content-hash-mismatch":
-      return "La huella criptografica no coincide con los datos actuales";
+    case "canonical-payload-hash-mismatch":
+      return "La huella del payload firmado no coincide con el payload guardado";
+    case "legacy-missing-payload":
+      return "Firma no verificable: falta el payload firmado";
     case "missing-signature":
       return "Faltan datos de firma institucional";
     case "pending-signature":
@@ -50,8 +52,11 @@ function cryptoStatusLabel(verification: CertificateCryptoVerification): string 
 }
 
 function primaryHeadline(status: CertificateStatus, verification: CertificateCryptoVerification): string {
-  if (verification.status === "invalid" || verification.status === "content-hash-mismatch") {
+  if (verification.status === "invalid" || verification.status === "canonical-payload-hash-mismatch") {
     return "Firma institucional no valida";
+  }
+  if (verification.status === "legacy-missing-payload") {
+    return "Certificado heredado sin evidencia criptografica completa";
   }
   if (verification.status === "missing-signature") {
     return "Certificado firmado incompleto";
@@ -60,14 +65,20 @@ function primaryHeadline(status: CertificateStatus, verification: CertificateCry
 }
 
 function primaryStatusPill(status: CertificateStatus, verification: CertificateCryptoVerification): string {
-  if (verification.status === "invalid" || verification.status === "content-hash-mismatch" || verification.status === "missing-signature") {
+  if (
+    verification.status === "invalid" ||
+    verification.status === "canonical-payload-hash-mismatch" ||
+    verification.status === "legacy-missing-payload" ||
+    verification.status === "missing-signature"
+  ) {
     return "ERROR";
   }
   return status;
 }
 
 function primaryPillLabel(status: CertificateStatus, verification: CertificateCryptoVerification): string {
-  if (verification.status === "invalid" || verification.status === "content-hash-mismatch") return "Firma no valida";
+  if (verification.status === "invalid" || verification.status === "canonical-payload-hash-mismatch") return "Firma no valida";
+  if (verification.status === "legacy-missing-payload") return "Firma no verificable";
   if (verification.status === "missing-signature") return "Firma incompleta";
   if (status === "VALID") return "Valido";
   if (status === "EXPIRED") return "Vencido";
@@ -81,8 +92,11 @@ function trustMessage(status: CertificateStatus, verification: CertificateCrypto
   if (verification.status === "invalid") {
     return "La firma GPG no coincide con los datos registrados. Contacta a Pasitos antes de confiar en este certificado.";
   }
-  if (verification.status === "content-hash-mismatch") {
-    return "Los datos actuales no coinciden con la huella almacenada. Este certificado requiere revision interna.";
+  if (verification.status === "canonical-payload-hash-mismatch") {
+    return "El payload firmado guardado no coincide con su huella. Este certificado requiere revision interna.";
+  }
+  if (verification.status === "legacy-missing-payload") {
+    return "Este certificado fue creado antes de la evidencia criptografica actual o no tiene el payload firmado persistido.";
   }
   if (verification.status === "service-unavailable") {
     return "El certificado tiene firma institucional registrada, pero no fue posible verificarla en vivo en este momento.";
@@ -110,7 +124,7 @@ function trustMessage(status: CertificateStatus, verification: CertificateCrypto
 
 function canShowPdf(status: CertificateStatus, verification: CertificateCryptoVerification, hasSignature: boolean): boolean {
   if (!hasSignature || (status !== "VALID" && status !== "EXPIRED")) return false;
-  return !["invalid", "content-hash-mismatch", "missing-signature"].includes(verification.status);
+  return !["invalid", "canonical-payload-hash-mismatch", "legacy-missing-payload", "missing-signature"].includes(verification.status);
 }
 
 export default async function VerifyResultPage({ params }: { params: Promise<{ id: string }> }) {
@@ -222,11 +236,20 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
               <p><strong>Hash:</strong> SHA-256</p>
               <p><strong>Huella:</strong></p>
               <p className="hash">{certificate.contentHash}</p>
-              {verification.expectedContentHash ? (
+              <p><strong>Payload firmado:</strong> {certificate.canonicalPayload ? "Persistido" : "No disponible"}</p>
+              <p><strong>Hash del payload firmado:</strong></p>
+              <p className="hash">{certificate.canonicalPayloadHash ?? "No disponible"}</p>
+              {verification.expectedCanonicalPayloadHash ? (
                 <>
-                  <p><strong>Huella esperada:</strong></p>
-                  <p className="hash">{verification.expectedContentHash}</p>
+                  <p><strong>Hash recalculado del payload:</strong></p>
+                  <p className="hash">{verification.expectedCanonicalPayloadHash}</p>
                 </>
+              ) : null}
+              {typeof verification.canonicalPayloadMatchesCurrentData === "boolean" ? (
+                <p>
+                  <strong>Payload vs datos actuales:</strong>{" "}
+                  {verification.canonicalPayloadMatchesCurrentData ? "Coincide" : "No coincide"}
+                </p>
               ) : null}
             </div>
 
@@ -260,6 +283,11 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
           <div className="technical-note">
             <strong>Firma ASCII-armored:</strong>
             {certificate.signature ? <pre className="signature-box">{certificate.signature}</pre> : <p>No disponible.</p>}
+          </div>
+
+          <div className="technical-note">
+            <strong>Payload canonico firmado:</strong>
+            {certificate.canonicalPayload ? <pre className="signature-box">{certificate.canonicalPayload}</pre> : <p>No disponible.</p>}
           </div>
         </details>
       </section>

@@ -44,6 +44,8 @@ model Certificate {
   issueDate          DateTime
   expiresAt          DateTime?
   contentHash        String
+  canonicalPayload     String?
+  canonicalPayloadHash String?
   signature          String?
   signatureAlgorithm String?
   signingKeyId       String?

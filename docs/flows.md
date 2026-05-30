@@ -4,11 +4,17 @@
 
 1. ADMIN entra a `Certificados`.
 2. Captura nombre, curso, calificacion, fecha de emision y vencimiento opcional.
-3. El servidor construye el payload canonico.
-4. Se calcula `contentHash`.
-5. El servicio Python firma con GPG.
-6. Se guarda el certificado y se genera PDF institucional con QR a `/verify/[id]`.
-7. Se registra auditoria.
+3. El servidor define `signedAt` antes de firmar.
+4. Construye `canonicalPayload` con `buildCertificateCanonicalPayload`.
+5. Calcula `canonicalPayloadHash`.
+6. `signAndVerifyCertificatePayload` envia ese string exacto al servicio Python.
+7. El servicio Python firma sus bytes UTF-8 en modo GPG detached.
+8. La app verifica inmediatamente la firma contra el mismo string, hash y longitud en bytes.
+9. Solo si la verificacion pasa se guarda `SIGNED`, firma, algoritmo, fingerprint, firmante, `signedAt`, `canonicalPayload` y `canonicalPayloadHash`.
+10. Se genera PDF institucional con QR a `/verify/[id]`.
+11. Se registra auditoria.
+
+Si la firma o la verificacion inmediata falla, la accion falla y no se guarda un certificado `SIGNED` invalido.
 
 ## Certificado creado por STAFF
 
@@ -35,10 +41,11 @@
 1. ADMIN revisa la seccion de certificados pendientes.
 2. Puede firmar un certificado desde su fila, usar "Seleccionar todo" o seleccionar varios para firma masiva.
 3. Cada certificado se procesa de forma individual contra el servicio GPG.
-4. Por cada firma exitosa se guardan firma, algoritmo, fingerprint, firmante y fecha.
-5. Se genera el PDF institucional firmado para cada certificado exitoso.
-6. Si una firma falla, el certificado queda pendiente y se audita el error.
-7. La firma masiva reporta cuantos certificados se firmaron, cuantos fallaron y errores por certificado cuando existen.
+4. Para cada certificado se define `signedAt`, se construye y persiste el payload firmado exacto.
+5. Por cada firma exitosa se usa el mismo helper `signAndVerifyCertificatePayload` que usa la creacion por ADMIN.
+6. Se genera el PDF institucional firmado para cada certificado exitoso.
+7. Si una firma falla, el certificado queda pendiente y se audita el error.
+8. La firma masiva reporta cuantos certificados se firmaron, cuantos fallaron y errores por certificado cuando existen.
 
 ## Rechazo de certificados pendientes
 
@@ -69,10 +76,11 @@
 8. Si esta rechazado, informa que no cuenta con firma institucional valida.
 9. Si esta revocado, informa que fue revocado.
 10. Si no existe o fue eliminado, muestra "No encontrado".
-11. La seccion `Mas informacion tecnica y criptografica` inicia colapsada y contiene ID, huella, algoritmo, firma, firmante, llave, estado GPG y estado interno.
+11. La seccion `Mas informacion tecnica y criptografica` inicia colapsada y contiene ID, huella, payload firmado, hash del payload, algoritmo, firma, firmante, llave, estado GPG y estado interno.
 12. `Ver PDF` abre el certificado inline en otra pestana; `Descargar PDF` fuerza descarga.
 13. El PDF solo se ofrece cuando el certificado esta firmado y no esta pendiente, rechazado, revocado ni eliminado. Si esta vencido pero firmado, se puede consultar el PDF con el estado vencido visible en la pagina.
 14. Si el servicio GPG no esta disponible, la pagina muestra "firma no verificable" en lugar de marcarla como invalida.
+15. Si falta `canonicalPayload`, la pagina muestra que la evidencia criptografica esta incompleta o es heredada.
 
 ## Formularios con Server Actions
 

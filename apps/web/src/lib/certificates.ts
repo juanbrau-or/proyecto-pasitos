@@ -32,7 +32,10 @@ interface CertificateCanonicalSource {
   grade: GradeValue;
   issueDate: DateLike;
   expiresAt?: DateLike | null;
-  contentHash?: string | null;
+  createdByUserId?: string | null;
+  issuedByUserId?: string | null;
+  signedByUserId?: string | null;
+  signedAt?: DateLike | null;
 }
 
 export interface CertificateCryptoVerification {
@@ -47,11 +50,13 @@ export interface CertificateCryptoVerification {
     | "rejected"
     | "pending-signature"
     | "missing-signature"
-    | "content-hash-mismatch"
+    | "legacy-missing-payload"
+    | "canonical-payload-hash-mismatch"
     | "service-unavailable";
   fingerprint?: string | null;
-  contentHashValid?: boolean;
-  expectedContentHash?: string;
+  canonicalPayloadHashValid?: boolean;
+  expectedCanonicalPayloadHash?: string;
+  canonicalPayloadMatchesCurrentData?: boolean;
 }
 
 function normalizeText(value: FormDataEntryValue | string | null | undefined): string {
@@ -111,14 +116,26 @@ function isoDate(value: DateLike, fieldName: string): string {
   return date.toISOString();
 }
 
+function normalizeCanonicalGrade(value: GradeValue): string {
+  return Number(normalizeGrade(value)).toFixed(2);
+}
+
+function createdByUserId(input: CertificateCanonicalSource): string {
+  const id = input.createdByUserId ?? input.issuedByUserId;
+  if (!id) throw new Error("El creador del certificado es obligatorio para el payload canonico.");
+  return id;
+}
+
 export function buildCertificateCanonicalContent(input: CertificateCanonicalSource) {
   return {
+    version: "certificate-content-v1",
     certificateId: certificateId(input),
     studentName: input.studentName.trim(),
     course: input.course.trim(),
-    grade: normalizeGrade(input.grade),
+    grade: normalizeCanonicalGrade(input.grade),
     issueDate: isoDate(input.issueDate, "issueDate"),
     expiresAt: input.expiresAt ? isoDate(input.expiresAt, "expiresAt") : null,
+    createdByUserId: createdByUserId(input),
   };
 }
 
@@ -126,13 +143,70 @@ export function calculateCertificateContentHash(input: CertificateCanonicalSourc
   return sha256Hex(canonicalJson(buildCertificateCanonicalContent(input)));
 }
 
-export function buildCertificateCanonicalPayload(input: CertificateCanonicalSource) {
-  const content = buildCertificateCanonicalContent(input);
-  const contentHash = input.contentHash?.trim() || calculateCertificateContentHash(input);
-  return {
-    ...content,
-    contentHash,
-  };
+export function buildCertificateCanonicalPayload(input: CertificateCanonicalSource): string {
+  if (!input.signedByUserId) throw new Error("El firmante es obligatorio para el payload canonico.");
+  if (!input.signedAt) throw new Error("La fecha de firma es obligatoria para el payload canonico.");
+
+  return canonicalJson({
+    version: "certificate-v1",
+    certificateId: certificateId(input),
+    studentName: input.studentName.trim(),
+    course: input.course.trim(),
+    grade: normalizeCanonicalGrade(input.grade),
+    issueDate: isoDate(input.issueDate, "issueDate"),
+    expiresAt: input.expiresAt ? isoDate(input.expiresAt, "expiresAt") : null,
+    createdByUserId: createdByUserId(input),
+    signedByUserId: input.signedByUserId,
+    signedAt: isoDate(input.signedAt, "signedAt"),
+  });
+}
+
+export function calculateCanonicalPayloadHash(canonicalPayload: string): string {
+  return sha256Hex(canonicalPayload);
+}
+
+function payloadByteLength(canonicalPayload: string): number {
+  return Buffer.byteLength(canonicalPayload, "utf8");
+}
+
+export async function signAndVerifyCertificatePayload(canonicalPayload: string) {
+  const localPayloadHash = calculateCanonicalPayloadHash(canonicalPayload);
+  const localPayloadBytes = payloadByteLength(canonicalPayload);
+  const signed = await signPayload(canonicalPayload);
+  if (signed.payload !== canonicalPayload) {
+    throw new Error(
+      [
+        "El servicio de firma devolvio un payload distinto al enviado.",
+        `signPayloadHash=${signed.payloadHash ?? "no-reportado"}`,
+        `localPayloadHash=${localPayloadHash}`,
+        `signPayloadBytes=${signed.payloadBytes ?? "no-reportado"}`,
+        `localPayloadBytes=${localPayloadBytes}`,
+        `mode=${signed.mode ?? "no-reportado"}`,
+        `signingFingerprint=${signed.keyFingerprint ?? signed.fingerprint ?? "no-reportado"}`,
+      ].join(" "),
+    );
+  }
+
+  const verification = await verifyPayloadSignature(canonicalPayload, signed.signature);
+  if (!verification.valid) {
+    throw new Error(
+      [
+        "GPG immediate verification failed:",
+        `mode=${verification.mode ?? signed.mode ?? "no-reportado"}`,
+        `payloadHash=${localPayloadHash}`,
+        `signPayloadHash=${signed.payloadHash ?? "no-reportado"}`,
+        `verifyPayloadHash=${verification.payloadHash ?? "no-reportado"}`,
+        `payloadBytes=${localPayloadBytes}`,
+        `signPayloadBytes=${signed.payloadBytes ?? "no-reportado"}`,
+        `verifyPayloadBytes=${verification.payloadBytes ?? "no-reportado"}`,
+        `signingFingerprint=${signed.keyFingerprint ?? signed.fingerprint ?? "no-reportado"}`,
+        `verificationFingerprint=${verification.fingerprint ?? "no-reportado"}`,
+        `gpgStatus=${verification.status}`,
+      ].join(" "),
+    );
+  }
+
+  return signed;
 }
 
 export async function issueCertificate(input: CertificateInput, actor: AuditActor) {
@@ -155,14 +229,6 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
   }
 
   const id = randomId("cert");
-  const content = buildCertificateCanonicalContent({
-    certificateId: id,
-    studentName,
-    course,
-    grade,
-    issueDate: input.issueDate,
-    expiresAt: input.expiresAt ?? null,
-  });
   const contentHash = calculateCertificateContentHash({
     certificateId: id,
     studentName,
@@ -170,13 +236,46 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
     grade,
     issueDate: input.issueDate,
     expiresAt: input.expiresAt ?? null,
-  });
-  const payload = buildCertificateCanonicalPayload({
-    ...content,
-    contentHash,
+    createdByUserId: actor.id,
   });
   const pdfStorageKey = certificatePdfStorageKey(id);
-  const signed = actor.role === "ADMIN" ? await signPayload(payload) : null;
+  let signed: Awaited<ReturnType<typeof signAndVerifyCertificatePayload>> | null = null;
+  let signedAt: Date | null = null;
+  let canonicalPayload: string | null = null;
+  let canonicalPayloadHash: string | null = null;
+  let storedContentHash = contentHash;
+
+  if (actor.role === "ADMIN") {
+    signedAt = new Date();
+    canonicalPayload = buildCertificateCanonicalPayload({
+      certificateId: id,
+      studentName,
+      course,
+      grade,
+      issueDate: input.issueDate,
+      expiresAt: input.expiresAt ?? null,
+      createdByUserId: actor.id,
+      signedByUserId: actor.id,
+      signedAt,
+    });
+    canonicalPayloadHash = calculateCanonicalPayloadHash(canonicalPayload);
+    storedContentHash = canonicalPayloadHash;
+
+    try {
+      signed = await signAndVerifyCertificatePayload(canonicalPayload);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown certificate signing error";
+      await recordAudit({
+        actor,
+        action: "CERTIFICATE_SIGN",
+        resourceType: "certificate",
+        resourceId: id,
+        status: "ERROR",
+        detail: `Automatic ADMIN signing failed: ${message}`,
+      });
+      throw new Error(`No fue posible firmar el certificado con GPG: ${message}`);
+    }
+  }
 
   const certificate = await prisma.certificate.create({
     data: {
@@ -186,12 +285,14 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
       grade,
       issueDate: input.issueDate,
       expiresAt: input.expiresAt ?? null,
-      contentHash,
+      contentHash: storedContentHash,
+      canonicalPayload,
+      canonicalPayloadHash,
       signature: signed?.signature ?? null,
-      signatureAlgorithm: signed?.algorithm ?? null,
+      signatureAlgorithm: signed ? "GPG" : null,
       signingKeyId: signed?.keyFingerprint ?? null,
       signedByUserId: signed ? actor.id : null,
-      signedAt: signed ? new Date(signed.signedAt) : null,
+      signedAt,
       issuedByUserId: actor.id,
       createdByUserId: actor.id,
       status: signed ? "SIGNED" : "PENDING_SIGNATURE",
@@ -284,7 +385,9 @@ export async function ensureCertificatePdf(certificateId: string): Promise<Buffe
     certificate.rejectedAt ||
     !certificate.signature ||
     !certificate.signatureAlgorithm ||
-    !certificate.signedAt
+    !certificate.signedAt ||
+    !certificate.canonicalPayload ||
+    !certificate.canonicalPayloadHash
   ) {
     return null;
   }
@@ -312,35 +415,48 @@ export async function verifyCertificateCryptography(certificateId: string) {
   if (!certificate.signature) {
     return { found: true as const, valid: false, status: "missing-signature" } satisfies CertificateCryptoVerification;
   }
+  if (!certificate.canonicalPayload || !certificate.canonicalPayloadHash) {
+    return { found: true as const, valid: false, status: "legacy-missing-payload" } satisfies CertificateCryptoVerification;
+  }
 
-  const expectedContentHash = calculateCertificateContentHash(certificate);
-  if (expectedContentHash !== certificate.contentHash) {
+  const expectedCanonicalPayloadHash = calculateCanonicalPayloadHash(certificate.canonicalPayload);
+  if (expectedCanonicalPayloadHash !== certificate.canonicalPayloadHash) {
     return {
       found: true as const,
       valid: false,
-      status: "content-hash-mismatch",
-      contentHashValid: false,
-      expectedContentHash,
+      status: "canonical-payload-hash-mismatch",
+      canonicalPayloadHashValid: false,
+      expectedCanonicalPayloadHash,
     } satisfies CertificateCryptoVerification;
   }
 
-  const payload = buildCertificateCanonicalPayload(certificate);
+  let canonicalPayloadMatchesCurrentData: boolean | undefined;
+  if (certificate.signedAt && certificate.signedByUserId) {
+    try {
+      canonicalPayloadMatchesCurrentData =
+        buildCertificateCanonicalPayload(certificate) === certificate.canonicalPayload;
+    } catch {
+      canonicalPayloadMatchesCurrentData = false;
+    }
+  }
 
   try {
-    const verification = await verifyPayloadSignature(payload, certificate.signature);
+    const verification = await verifyPayloadSignature(certificate.canonicalPayload, certificate.signature);
     return {
       found: true as const,
       valid: verification.valid,
       status: verification.valid ? "valid" : "invalid",
       fingerprint: verification.fingerprint,
-      contentHashValid: true,
+      canonicalPayloadHashValid: true,
+      canonicalPayloadMatchesCurrentData,
     } satisfies CertificateCryptoVerification;
   } catch {
     return {
       found: true as const,
       valid: false,
       status: "service-unavailable",
-      contentHashValid: true,
+      canonicalPayloadHashValid: true,
+      canonicalPayloadMatchesCurrentData,
     } satisfies CertificateCryptoVerification;
   }
 }
@@ -373,20 +489,24 @@ async function signOnePendingCertificate(certificateId: string, actor: AuditActo
     return { ok: false, message };
   }
 
-  const contentHash = calculateCertificateContentHash(certificate);
-  const payload = buildCertificateCanonicalPayload({
+  const signedAt = new Date();
+  const canonicalPayload = buildCertificateCanonicalPayload({
     ...certificate,
-    contentHash,
+    createdByUserId: certificate.createdByUserId ?? certificate.issuedByUserId,
+    signedByUserId: actor.id,
+    signedAt,
   });
-  const signed = await signPayload(payload);
-  const signedAt = new Date(signed.signedAt);
+  const canonicalPayloadHash = calculateCanonicalPayloadHash(canonicalPayload);
+  const signed = await signAndVerifyCertificatePayload(canonicalPayload);
 
   const updated = await prisma.certificate.update({
     where: { id: certificate.id },
     data: {
-      contentHash,
+      contentHash: canonicalPayloadHash,
+      canonicalPayload,
+      canonicalPayloadHash,
       signature: signed.signature,
-      signatureAlgorithm: signed.algorithm,
+      signatureAlgorithm: "GPG",
       signingKeyId: signed.keyFingerprint,
       signedByUserId: actor.id,
       signedAt,

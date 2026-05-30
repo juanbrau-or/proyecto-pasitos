@@ -20,31 +20,58 @@ RBAC se valida en tres capas:
 
 ## Firma criptografica
 
-Los certificados y documentos no usan solo un hash interno. La app crea un payload canonico, calcula `contentHash` y solicita una firma GPG detached al servicio Python con `python-gnupg`.
+Los certificados y documentos no usan solo un hash interno. La app crea un payload canonico y solicita una firma GPG detached al servicio Python con `python-gnupg`.
 
-En certificados, `buildCertificateCanonicalPayload` es la fuente de verdad para reconstruir el payload firmado. La misma serializacion se usa al firmar y verificar. `calculateCertificateContentHash` deriva la huella desde el contenido canonico sin incluir la firma.
+### Diagnostico del bug de firma invalida
 
-En certificados, el payload canonico incluye:
+La causa probable de los falsos "GPG no valido" era que la app firmaba un payload reconstruible, pero luego verificaba otro payload reconstruido desde campos de base. En particular, fechas, decimales, `contentHash` y metadatos de firma podian serializarse distinto o calcularse despues de la firma. Tambien era posible tener seeds `SIGNED` sin evidencia GPG real si el servicio no estaba disponible.
+
+La correccion es persistir el payload exacto firmado y verificar siempre contra ese string, no contra una reconstruccion tentativa.
+
+El caso `signature bad` al crear desde la UI como ADMIN tambien podia ocurrir si el servicio Python firmaba por una ruta de texto distinta a la ruta usada para verificar. El contrato actual evita esa divergencia: la app manda un string canonico, Python firma exactamente sus bytes UTF-8 con firma GPG detached y la verificacion inmediata usa el mismo string. El servicio reporta `mode`, `payloadHash`, `payloadBytes`, fingerprint y estado GPG para comparar rapidamente lo firmado contra lo verificado.
+
+### Payload canonico de certificados
+
+En certificados, `buildCertificateCanonicalPayload` es la fuente de verdad para construir el payload firmado. Antes de firmar, el servidor define `signedAt`, lo incluye en el payload y persiste exactamente el mismo string en `canonicalPayload`.
+
+El payload canonico firmado incluye:
 
 - ID;
 - nombre;
 - curso;
-- calificacion normalizada entre 0 y 100 con maximo 2 decimales;
+- calificacion normalizada como string con dos decimales;
 - fecha de emision;
 - vencimiento;
-- `contentHash`.
+- `createdByUserId`;
+- `signedByUserId`;
+- `signedAt`;
+- version de payload.
+
+No incluye campos mutables como `status`, `updatedAt`, `revokedAt`, `deletedAt`, motivos administrativos ni la propia firma. La revocacion o el vencimiento son estados administrativos y no invalidan criptograficamente la firma original.
 
 Se guarda:
 
-- payload verificable indirectamente por los campos persistidos;
-- `contentHash`;
+- `canonicalPayload`, el string exacto enviado a GPG;
+- `canonicalPayloadHash`, SHA-256 de `canonicalPayload`;
+- `contentHash`, usado como huella visible y alineado con el payload firmado cuando el certificado esta `SIGNED`;
 - firma ASCII-armored;
 - algoritmo;
 - fingerprint de llave;
 - usuario firmante;
 - fecha de firma.
 
-La serializacion es determinista: llaves ordenadas, fechas ISO, calificacion normalizada, `expiresAt: null` cuando no hay vencimiento y sin campos volatiles como `signedAt` o la propia firma.
+La serializacion es deterministica: JSON estable, llaves ordenadas, fechas ISO, `expiresAt: null` cuando no hay vencimiento y calificacion con dos decimales.
+
+### Regla de verificacion
+
+Para un certificado firmado, la app:
+
+1. lee `canonicalPayload`;
+2. recalcula `SHA-256(canonicalPayload)` y lo compara con `canonicalPayloadHash`;
+3. verifica la firma GPG detached contra los bytes UTF-8 de `canonicalPayload`;
+4. muestra firma valida solo si GPG confirma la firma.
+
+Si falta `canonicalPayload`, la UI reporta certificado heredado o evidencia incompleta, no "firma invalida".
 
 ## Certificados
 
@@ -64,8 +91,9 @@ La verificacion GPG distingue estos casos:
 
 - firma valida;
 - firma invalida;
-- hash de contenido inconsistente;
+- hash de payload canonico inconsistente;
 - firma ausente;
+- certificado heredado sin payload firmado;
 - certificado pendiente/rechazado/revocado;
 - servicio GPG no disponible.
 
@@ -82,6 +110,8 @@ La ruta de PDF acepta `disposition=inline` para vista en navegador y `dispositio
 ## Seeds y firmas demo
 
 Los seeds no deben guardar firmas falsas en certificados marcados como `SIGNED`. Si el servicio GPG esta disponible, el seed crea certificados firmados reales. Si no esta disponible, los ejemplos que requerian firma se dejan como `PENDING_SIGNATURE` en vez de simular una firma. Esto evita falsos errores de "firma GPG no valida" en la verificacion publica.
+
+El smoke `pnpm --filter web smoke:signing` no valida solo datos seed: crea un certificado por el flujo ADMIN real, crea otro como STAFF, lo firma despues como ADMIN y verifica ambos contra GPG antes de limpiar los registros.
 
 ## Expedientes cifrados
 

@@ -10,7 +10,9 @@
     "lint": "pnpm --filter web lint",
     "db:generate": "pnpm --filter web db:generate",
     "db:push": "pnpm --filter web db:push",
-    "db:seed": "pnpm --filter web db:seed"
+    "db:seed": "pnpm --filter web db:seed",
+    "verify:certificate": "pnpm --filter web verify:certificate",
+    "smoke:signing": "pnpm --filter web smoke:signing"
   },
   "packageManager": "pnpm@10.33.4"
 }

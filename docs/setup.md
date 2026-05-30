@@ -21,6 +21,7 @@ Para produccion cambia al menos:
 - `ENCRYPTION_KEY`
 - `SIGNING_SERVICE_TOKEN`
 - `PASITOS_GPG_PASSPHRASE`
+- `GNUPGHOME` o `GPG_HOME`, apuntando a un directorio persistente y protegido para el keyring GPG
 
 ## Instalar y preparar base
 
@@ -42,6 +43,14 @@ pnpm --filter web db:seed
 
 Ese reset es destructivo y borra datos locales. No lo ejecutes contra una base con informacion que necesites conservar.
 
+Secuencia recomendada despues de cambios de schema:
+
+```bash
+pnpm --filter web db:generate
+pnpm --filter web db:push
+pnpm --filter web db:seed
+```
+
 ## Servicio de firma
 
 ```bash
@@ -52,11 +61,22 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
+El servicio usa `GNUPGHOME` o `GPG_HOME`. En desarrollo local, el default estable es `services/signing/data/gnupg` cuando se arranca desde `services/signing`. No borres esa carpeta si quieres conservar la misma llave demo entre reinicios.
+
+Health check y fingerprint:
+
+```bash
+curl http://127.0.0.1:8001/health
+curl -H "x-signing-token: dev-internal-token" http://127.0.0.1:8001/fingerprint
+```
+
 Tambien puede ejecutarse con Docker:
 
 ```bash
 docker compose up signing
 ```
+
+Docker monta el volumen `signing-data` en `/data`, por lo que el keyring GPG demo persiste entre reinicios del contenedor.
 
 ## App web
 
@@ -105,3 +125,19 @@ Abre el modelo `User` para consultar usuarios, roles, estado activo y fecha de c
 9. Entra como ADMIN y revisa Auditoria.
 
 Si la verificacion publica muestra "firma no verificable", confirma que `services/signing` este corriendo, que `SIGNING_SERVICE_URL` apunte al puerto correcto y que `SIGNING_SERVICE_TOKEN` coincida entre la app web y el servicio.
+
+## Diagnosticar certificados
+
+Para revisar la evidencia GPG de un certificado:
+
+```bash
+pnpm --filter web verify:certificate cert_demo_vigente_ana
+```
+
+El script muestra estado, `signedAt`, firmante, hash persistido del payload, hash recalculado, existencia de firma, fingerprint y resultado de GPG. Smoke test demo:
+
+```bash
+pnpm --filter web smoke:signing
+```
+
+El smoke usa las mismas funciones que la UI: crea un certificado como ADMIN con firma inmediata, crea otro como STAFF, lo firma como ADMIN y verifica ambos con GPG. Requiere que el servicio de firma este activo y limpia los certificados creados al terminar.

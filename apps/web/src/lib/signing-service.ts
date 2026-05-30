@@ -1,17 +1,27 @@
 import { canonicalJson } from "@/lib/hash";
 
 export interface SigningResult {
+  ok?: boolean;
   payload: string;
   signature: string;
   algorithm: string;
   keyFingerprint: string | null;
+  fingerprint?: string | null;
   signedAt: string;
+  mode?: string;
+  payloadHash?: string;
+  payloadBytes?: number;
 }
 
 export interface SignatureVerification {
+  ok?: boolean;
   valid: boolean;
   fingerprint: string | null;
   status: string;
+  mode?: string;
+  payloadHash?: string;
+  payloadBytes?: number;
+  detail?: string | null;
 }
 
 function signingServiceUrl(): string {

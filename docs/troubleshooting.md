@@ -56,7 +56,7 @@ pnpm --filter web db:seed
 Para reset destructivo local:
 
 ```bash
-pnpm --filter web prisma db push --force-reset
+pnpm --filter web exec prisma db push --force-reset
 pnpm --filter web db:seed
 ```
 
@@ -65,3 +65,38 @@ No ejecutes reset destructivo contra datos que necesites conservar.
 ## Llave GPG demo
 
 La llave demo vive en `services/signing/data/gnupg` al ejecutar el servicio localmente desde `services/signing`, o en el volumen Docker `signing-data`. Si borras ese directorio o volumen, el servicio generara otra llave y las firmas antiguas dejaran de verificarse con esa instancia.
+
+La passphrase demo default esperada por el servicio es:
+
+```txt
+pasitos-dev-gpg-passphrase-change-me
+```
+
+Si GPG devuelve `GPG detached signing failed` al firmar, revisa que el servicio este usando la misma passphrase con la que se genero el keyring. El servicio usa `--pinentry-mode loopback` para firma no interactiva.
+
+Si cambias passphrase, fingerprint, `GNUPGHOME` o regeneras la llave demo, resetea la base local:
+
+```bash
+pnpm --filter web exec prisma db push --force-reset
+pnpm --filter web db:seed
+```
+
+Luego verifica:
+
+```bash
+pnpm --filter web smoke:signing
+```
+
+## Documentos retirados
+
+La ruta `/dashboard/documents` y el modelo `Document` fueron eliminados. Si una base local vieja tiene tabla `documents`, el primer `db:push` puede pedir aceptar perdida de datos. En desarrollo local puedes ejecutar:
+
+```bash
+pnpm --filter web exec prisma db push --accept-data-loss
+```
+
+Despues de eso el comando normal `pnpm --filter web db:push` debe pasar.
+
+## Duplicados de certificados
+
+Si al crear un certificado aparece el aviso de duplicado, busca un certificado `SIGNED` vigente o `PENDING_SIGNATURE` con la misma CURP y curso. Para corregir datos, primero revoca o rechaza el certificado anterior. Certificados vencidos, revocados, rechazados o eliminados no bloquean una nueva emision.

@@ -10,15 +10,15 @@ export type Permission =
   | "ISSUE_CERTIFICATE_BATCH"
   | "VERIFY_CERTIFICATE"
   | "DOWNLOAD_CERTIFICATE_PDF"
-  | "CREATE_DOCUMENT"
-  | "VIEW_DOCUMENTS"
-  | "SIGN_DOCUMENT"
   | "SIGN_CERTIFICATE"
   | "REJECT_CERTIFICATE"
   | "REVOKE_CERTIFICATE"
   | "DELETE_CERTIFICATE"
   | "VIEW_FILE_METADATA"
   | "CREATE_FOLDER"
+  | "RENAME_FOLDER"
+  | "MOVE_FOLDER"
+  | "DELETE_FOLDER"
   | "UPLOAD_FILE"
   | "MOVE_SECURE_FILE"
   | "PREVIEW_FILE"
@@ -36,7 +36,7 @@ export const roleLabels: Record<Role, string> = {
 
 export const roleDescriptions: Record<Role, string> = {
   ADMIN: "Acceso completo, firma criptografica institucional y auditoria.",
-  STAFF: "Operacion diaria: certificados, documentos y expedientes sin firma institucional.",
+  STAFF: "Operacion diaria: certificados y expedientes sin firma institucional.",
   LECTOR: "Consulta interna sin mutaciones ni acceso a contenido desencriptado.",
   PUBLICO: "Verificacion publica de certificados sin sesion.",
 };
@@ -52,15 +52,15 @@ export const rolePermissions: Record<Role, Permission[]> = {
     "ISSUE_CERTIFICATE_BATCH",
     "VERIFY_CERTIFICATE",
     "DOWNLOAD_CERTIFICATE_PDF",
-    "CREATE_DOCUMENT",
-    "VIEW_DOCUMENTS",
-    "SIGN_DOCUMENT",
     "SIGN_CERTIFICATE",
     "REJECT_CERTIFICATE",
     "REVOKE_CERTIFICATE",
     "DELETE_CERTIFICATE",
     "VIEW_FILE_METADATA",
     "CREATE_FOLDER",
+    "RENAME_FOLDER",
+    "MOVE_FOLDER",
+    "DELETE_FOLDER",
     "UPLOAD_FILE",
     "MOVE_SECURE_FILE",
     "PREVIEW_FILE",
@@ -79,8 +79,6 @@ export const rolePermissions: Record<Role, Permission[]> = {
     "ISSUE_CERTIFICATE_BATCH",
     "VERIFY_CERTIFICATE",
     "DOWNLOAD_CERTIFICATE_PDF",
-    "CREATE_DOCUMENT",
-    "VIEW_DOCUMENTS",
     "VIEW_FILE_METADATA",
     "CREATE_FOLDER",
     "UPLOAD_FILE",
@@ -97,7 +95,6 @@ export const rolePermissions: Record<Role, Permission[]> = {
     "VIEW_CERTIFICATES",
     "VERIFY_CERTIFICATE",
     "DOWNLOAD_CERTIFICATE_PDF",
-    "VIEW_DOCUMENTS",
     "VIEW_FILE_METADATA",
   ],
   PUBLICO: ["VERIFY_CERTIFICATE", "DOWNLOAD_CERTIFICATE_PDF"],
@@ -119,8 +116,7 @@ export const navItems: Array<{
 }> = [
   { href: "/dashboard", label: "Resumen", permission: "VIEW_SUMMARY" },
   { href: "/dashboard/certificates", label: "Certificados", permission: "VIEW_CERTIFICATES" },
-  { href: "/dashboard/documents", label: "Documentos", permission: "VIEW_DOCUMENTS" },
-  { href: "/dashboard/files", label: "Expedientes", permission: "VIEW_FILE_METADATA" },
+  { href: "/dashboard/files", label: "Expedientes seguros", permission: "VIEW_FILE_METADATA" },
   { href: "/dashboard/analytics", label: "Analitica", permission: "VIEW_ANALYTICS" },
   { href: "/dashboard/audit", label: "Auditoria", permission: "VIEW_AUDIT" },
   { href: "/dashboard/users", label: "Usuarios", permission: "MANAGE_USERS" },
@@ -129,7 +125,6 @@ export const navItems: Array<{
 export function permissionForPath(pathname: string): Permission | null {
   if (pathname === "/dashboard") return "VIEW_SUMMARY";
   if (pathname.startsWith("/dashboard/certificates")) return "VIEW_CERTIFICATES";
-  if (pathname.startsWith("/dashboard/documents")) return "VIEW_DOCUMENTS";
   if (pathname.startsWith("/dashboard/files")) return "VIEW_FILE_METADATA";
   if (pathname.startsWith("/dashboard/analytics")) return "VIEW_ANALYTICS";
   if (pathname.startsWith("/dashboard/audit")) return "VIEW_AUDIT";

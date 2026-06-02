@@ -3,108 +3,94 @@
 ## Certificado creado por ADMIN
 
 1. ADMIN entra a `Certificados`.
-2. Captura nombre, curso, calificacion, fecha de emision y vencimiento opcional.
-3. El servidor define `signedAt` antes de firmar.
-4. Construye `canonicalPayload` con `buildCertificateCanonicalPayload`.
-5. Calcula `canonicalPayloadHash`.
+2. Captura nombre(s), apellidos, fecha de nacimiento, CURP, correo, curso, fecha de inicio, fecha de termino, calificacion, resultado y fecha de emision.
+3. El servidor valida campos, normaliza CURP/correo/resultado y revisa duplicados vigentes o pendientes para esa persona y curso.
+4. Define `signedAt` antes de firmar.
+5. Construye `canonicalPayload` version `certificate-v2` con el registro interno completo.
 6. `signAndVerifyCertificatePayload` envia ese string exacto al servicio Python.
-7. El servicio Python firma sus bytes UTF-8 en modo GPG detached.
-8. La app verifica inmediatamente la firma contra el mismo string, hash y longitud en bytes.
+7. El servicio Python firma bytes UTF-8 en modo GPG detached.
+8. La app verifica inmediatamente la firma contra el mismo string.
 9. Solo si la verificacion pasa se guarda `SIGNED`, firma, algoritmo, fingerprint, firmante, `signedAt`, `canonicalPayload` y `canonicalPayloadHash`.
 10. Se genera PDF institucional con QR a `/verify/[id]`.
 11. Se registra auditoria.
 
-Si la firma o la verificacion inmediata falla, la accion falla y no se guarda un certificado `SIGNED` invalido.
+Si la firma o verificacion inmediata falla, no se guarda un certificado `SIGNED` invalido.
 
 ## Certificado creado por STAFF
 
-1. STAFF entra a `Certificados`.
-2. Captura nombre, curso, calificacion, fecha de emision y vencimiento opcional.
-3. El servidor construye el payload canonico y calcula `contentHash`.
-4. Se guarda el certificado en estado `PENDING_SIGNATURE`.
-5. No se genera PDF descargable ni se muestra como valido en verificacion publica.
-6. Se registra auditoria.
+1. STAFF captura los mismos campos.
+2. El servidor valida y revisa duplicados.
+3. Se guarda el certificado en estado `PENDING_SIGNATURE`.
+4. No se genera PDF descargable ni se muestra como valido publicamente.
+5. ADMIN puede firmarlo despues desde pendientes.
 
 ## Emision en lote
 
-1. ADMIN o STAFF captura curso, fechas y estudiantes con calificacion.
-2. La captura manual usa una linea por estudiante con formato `Nombre, Calificacion`.
-3. La carga CSV acepta encabezados `nombre,calificacion` o `studentName,grade`.
-4. La UI previsualiza registros y errores antes de emitir.
-5. El servidor revalida nombres, columnas y calificaciones antes de crear registros.
-6. Si el actor es ADMIN, cada certificado se firma y queda en `SIGNED`.
-7. Si el actor es STAFF, cada certificado queda en `PENDING_SIGNATURE`.
-8. El lote completo registra un evento adicional de auditoria.
+La captura manual usa una linea por certificado con 11 columnas:
 
-## Firma individual y masiva de certificados
+```txt
+nombres, apellidos, fechaNacimiento, curp, email, curso, fechaInicio, fechaTermino, calificacion, resultado, fechaEmision
+```
 
-1. ADMIN revisa la seccion de certificados pendientes.
-2. Puede firmar un certificado desde su fila, usar "Seleccionar todo" o seleccionar varios para firma masiva.
-3. Cada certificado se procesa de forma individual contra el servicio GPG.
-4. Para cada certificado se define `signedAt`, se construye y persiste el payload firmado exacto.
-5. Por cada firma exitosa se usa el mismo helper `signAndVerifyCertificatePayload` que usa la creacion por ADMIN.
-6. Se genera el PDF institucional firmado para cada certificado exitoso.
-7. Si una firma falla, el certificado queda pendiente y se audita el error.
-8. La firma masiva reporta cuantos certificados se firmaron, cuantos fallaron y errores por certificado cuando existen.
+El CSV acepta los mismos encabezados y equivalentes como `nombre`, `apellido`, `correo`, `grade`, `course`, `startDate`, `endDate` e `issueDate`.
 
-## Rechazo de certificados pendientes
+Ejemplo:
 
-1. ADMIN revisa certificados en `PENDING_SIGNATURE`.
-2. Si un certificado no debe firmarse, captura motivo obligatorio y confirma rechazo.
-3. El servidor valida permiso `REJECT_CERTIFICATE` y que el certificado siga pendiente.
-4. El estado cambia a `REJECTED`, se guardan usuario, fecha y motivo.
-5. Un certificado rechazado no genera PDF ni se considera valido en verificacion publica.
-6. El rechazo exitoso o denegado se audita.
+```csv
+nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaTermino,calificacion,resultado,fechaEmision
+Ana Maria,Lopez Hernandez,2001-05-18,LOHA010518MJCPRNA4,ana@example.com,Puericultura,2026-01-10,2026-03-20,95,ACREDITADO,2026-03-28
+```
 
-## Revocacion y eliminacion de certificados
+El cliente previsualiza errores y el servidor revalida todo antes de crear registros. Si el actor es ADMIN, cada certificado se firma; si es STAFF, queda pendiente.
 
-1. ADMIN puede revocar un certificado firmado indicando motivo.
-2. La revocacion cambia el estado a `REVOKED`, conserva evidencia criptografica y se audita.
-3. Un certificado firmado activo no se elimina directamente.
-4. Despues de revocado, ADMIN puede aplicar soft delete.
-5. Los certificados eliminados no aparecen en listados activos ni en verificacion publica.
+## Regla anti-duplicados
+
+El servidor bloquea creacion si encuentra otro certificado para la misma persona y curso que este:
+
+- `SIGNED` y no vencido;
+- o `PENDING_SIGNATURE`.
+
+La identidad usa CURP + curso. Si en un caso futuro no hubiera CURP, se usa nombre(s) + apellidos + fecha de nacimiento + curso. Certificados vencidos, rechazados, revocados o eliminados no bloquean.
+
+## Firma individual y masiva
+
+ADMIN puede firmar uno o varios certificados pendientes. Cada certificado se procesa individualmente con el mismo helper usado por la creacion ADMIN. Los fallos se reportan sin cambiar certificados fallidos a `SIGNED`.
+
+## Rechazo, revocacion y eliminacion
+
+ADMIN puede rechazar certificados pendientes con motivo. Un certificado firmado activo debe revocarse antes de aplicar soft delete. La verificacion publica trata eliminados como no encontrados y revocados como no validos.
 
 ## Verificacion publica
 
-1. Usuario PUBLICO entra a `/verify`.
-2. Ingresa ID o escanea QR.
-3. `/verify/[id]` consulta exactamente ese ID.
-4. La primera tarjeta muestra una lectura simple: persona, estado, curso, calificacion, emision, vencimiento y mensaje de confianza.
-5. Si esta firmado y vigente, muestra "Certificado valido y vigente" y la firma institucional como valida cuando GPG confirma la firma.
-6. Si esta firmado pero vencido, muestra "Certificado firmado, pero vencido"; la firma puede seguir siendo valida aunque la constancia ya no este vigente.
-7. Si esta pendiente, informa que existe pero aun no fue firmado institucionalmente.
-8. Si esta rechazado, informa que no cuenta con firma institucional valida.
-9. Si esta revocado, informa que fue revocado.
-10. Si no existe o fue eliminado, muestra "No encontrado".
-11. La seccion `Mas informacion tecnica y criptografica` inicia colapsada y contiene ID, huella, payload firmado, hash del payload, algoritmo, firma, firmante, llave, estado GPG y estado interno.
-12. `Ver PDF` abre el certificado inline en otra pestana; `Descargar PDF` fuerza descarga.
-13. El PDF solo se ofrece cuando el certificado esta firmado y no esta pendiente, rechazado, revocado ni eliminado. Si esta vencido pero firmado, se puede consultar el PDF con el estado vencido visible en la pagina.
-14. Si el servicio GPG no esta disponible, la pagina muestra "firma no verificable" en lugar de marcarla como invalida.
-15. Si falta `canonicalPayload`, la pagina muestra que la evidencia criptografica esta incompleta o es heredada.
+`/verify/[id]` muestra informacion humana primero:
 
-## Formularios con Server Actions
+- nombre completo;
+- estado;
+- curso;
+- resultado;
+- calificacion;
+- fecha de emision;
+- periodo;
+- acciones de PDF si aplica.
 
-Los formularios que usan una funcion en `action` dejan que React/Next configure `method` y `encType`. En particular, la emision CSV sigue enviando `FormData`, pero no declara manualmente `encType="multipart/form-data"` para evitar warnings de React.
+La seccion tecnica inicia colapsada y muestra hash, algoritmo, fingerprint, firmante y estado GPG. No muestra CURP, fecha de nacimiento, correo ni `canonicalPayload` completo.
 
-## Firma de documentos
+## PDF
 
-1. STAFF o ADMIN crea documento como borrador o pendiente.
-2. ADMIN revisa documentos pendientes.
-3. ADMIN firma o rechaza.
-4. Al firmar, el servidor manda payload canonico al servicio GPG.
-5. Se persiste firma, algoritmo, llave y fecha.
-6. Se registra auditoria.
+El PDF es horizontal, con marco morado, marca Pasitos, folio visible, nombre grande, curso destacado, periodo, resultado, calificacion, QR y nota de firma digital. No incluye CURP, fecha de nacimiento, correo ni datos de expediente.
 
-## Expedientes cifrados
+## Expedientes seguros
 
-1. ADMIN o STAFF crea carpetas de organizacion cuando hace falta.
-2. La carpeta `General` existe como destino default.
-3. ADMIN o STAFF sube archivo con persona/asunto, descripcion y carpeta.
-4. El servidor cifra con AES-256-GCM.
-5. Se guarda el binario cifrado en almacenamiento privado.
-6. Se persisten metadatos, carpeta, IV, auth tag y hash del archivo original.
-7. ADMIN o STAFF puede filtrar por carpeta, mover archivos, preview y descarga desencriptada.
-8. LECTOR solo ve metadatos, incluyendo carpeta.
-9. ADMIN puede eliminar archivos; STAFF solo archivos que subio.
-10. Los archivos eliminados quedan fuera de listados, preview y descarga.
-11. Creacion de carpetas, movimientos, recuperacion y eliminacion se auditan.
+1. ADMIN o STAFF entra a `Expedientes seguros`.
+2. Navega desde `Inicio` por carpetas anidadas mediante breadcrumb.
+3. Puede crear subcarpetas dentro de la carpeta actual si tiene permiso.
+4. Puede subir archivos a la carpeta actual; el servidor cifra con AES-256-GCM.
+5. ADMIN o STAFF puede mover archivos; ADMIN puede renombrar, mover y eliminar carpetas vacias.
+6. LECTOR navega carpetas y ve metadatos, pero no descarga ni previsualiza contenido desencriptado.
+7. Preview, descarga, subida, movimientos, eliminaciones y accesos denegados se auditan.
+
+## Analitica y auditoria
+
+Analitica permite elegir ultimo mes, 3 meses, 6 meses, ultimo ano o todo. Las graficas son agregadas y no exponen datos sensibles.
+
+Auditoria muestra primero graficas por estado, accion, recurso y tiempo. El detalle completo esta dentro de `Ver detalle de eventos` y permite filtros por estado, accion y recurso.

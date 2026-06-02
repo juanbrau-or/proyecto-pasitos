@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { loginAction } from "@/app/actions/auth";
 import { getCurrentUser } from "@/lib/auth";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 export default async function LoginPage({
@@ -27,7 +28,7 @@ export default async function LoginPage({
 
         <p className="eyebrow">Plataforma administrativa</p>
         <h1 className="page-title">Iniciar sesion</h1>
-        <p className="page-description">Usa una cuenta interna para operar certificados, documentos y expedientes.</p>
+        <p className="page-description">Usa una cuenta interna para operar certificados y expedientes seguros.</p>
 
         {params.error ? <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c" }}>Credenciales invalidas o usuario inactivo.</div> : null}
 
@@ -50,6 +51,7 @@ export default async function LoginPage({
           <p className="page-description" style={{ marginTop: 4 }}>staff1@pasitos.local / pasitos-staff-1</p>
           <p className="page-description" style={{ marginTop: 4 }}>lector1@pasitos.local / pasitos-lector-1</p>
         </div>
+        <Link className="privacy-public-link" href="/aviso-de-privacidad">Aviso de privacidad</Link>
       </section>
     </main>
   );

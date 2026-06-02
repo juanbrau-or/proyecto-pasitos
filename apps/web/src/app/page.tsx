@@ -57,6 +57,10 @@ export default function HomePage() {
           </form>
         </div>
       </section>
+
+      <footer className="public-footer">
+        <Link href="/aviso-de-privacidad">Aviso de privacidad</Link>
+      </footer>
     </main>
   );
 }

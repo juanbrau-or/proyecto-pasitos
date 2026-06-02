@@ -6,12 +6,12 @@ services:
       SIGNING_SERVICE_TOKEN: ${SIGNING_SERVICE_TOKEN:-dev-internal-token}
       PASITOS_GPG_NAME: ${PASITOS_GPG_NAME:-Pasitos Institucional}
       PASITOS_GPG_EMAIL: ${PASITOS_GPG_EMAIL:-firma@pasitos.local}
-      PASITOS_GPG_PASSPHRASE: ${PASITOS_GPG_PASSPHRASE:-cambia-esta-frase-gpg}
+      PASITOS_GPG_PASSPHRASE: ${PASITOS_GPG_PASSPHRASE:-pasitos-dev-gpg-passphrase-change-me}
       GNUPGHOME: /data/gnupg
       GPG_HOME: /data/gnupg
       GPG_KEY_NAME: ${GPG_KEY_NAME:-Pasitos Institucional}
       GPG_KEY_EMAIL: ${GPG_KEY_EMAIL:-firma@pasitos.local}
-      GPG_PASSPHRASE: ${GPG_PASSPHRASE:-cambia-esta-frase-gpg}
+      GPG_PASSPHRASE: ${GPG_PASSPHRASE:-pasitos-dev-gpg-passphrase-change-me}
     ports:
       - "8001:8001"
     volumes:

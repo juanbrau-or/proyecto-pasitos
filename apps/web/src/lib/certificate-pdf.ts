@@ -1,13 +1,16 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, type PDFFont, type PDFPage, StandardFonts, rgb } from "pdf-lib";
 import QRCode from "qrcode";
-import { formatGrade, type GradeValue } from "@/lib/certificate-batch";
+import { formatGrade, resultLabel, type GradeValue } from "@/lib/certificate-batch";
 import { truncateMiddle } from "@/lib/hash";
 
 export interface CertificatePdfData {
   id: string;
   studentName: string;
   course: string;
+  courseStartDate?: Date | null;
+  courseEndDate?: Date | null;
   grade: GradeValue;
+  result?: string | null;
   issueDate: Date;
   expiresAt?: Date | null;
   contentHash: string;
@@ -24,8 +27,17 @@ export function certificateVerificationUrl(certificateId: string): string {
 }
 
 function dateText(date: Date | null | undefined): string {
-  if (!date) return "Sin vencimiento";
+  if (!date) return "Sin fecha";
   return new Intl.DateTimeFormat("es-MX", { dateStyle: "long" }).format(date);
+}
+
+function drawCenteredText(page: PDFPage, text: string, y: number, size: number, font: PDFFont, color = rgb(0.13, 0.12, 0.16)) {
+  const width = font.widthOfTextAtSize(text, size);
+  page.drawText(text, { x: (842 - width) / 2, y, size, font, color });
+}
+
+function safeLine(text: string, max = 62): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}...`;
 }
 
 export async function generateCertificatePdf(data: CertificatePdfData): Promise<Buffer> {
@@ -41,70 +53,68 @@ export async function generateCertificatePdf(data: CertificatePdfData): Promise<
   const page = pdf.addPage([842, 595]);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const italic = await pdf.embedFont(StandardFonts.HelveticaOblique);
   const qrImage = await pdf.embedPng(qrPng);
 
-  page.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(0.985, 0.98, 1) });
-  page.drawRectangle({ x: 0, y: 540, width: 842, height: 55, color: rgb(0.66, 0.39, 0.84) });
-  page.drawRectangle({ x: 42, y: 42, width: 758, height: 470, borderColor: rgb(0.16, 0.43, 0.95), borderWidth: 2 });
-  page.drawRectangle({ x: 54, y: 54, width: 734, height: 446, borderColor: rgb(0.91, 0.2, 0.47), borderWidth: 0.8 });
+  const purple = rgb(0.62, 0.24, 0.78);
+  const purpleDark = rgb(0.39, 0.18, 0.62);
+  const lavender = rgb(0.92, 0.82, 0.98);
+  const ink = rgb(0.12, 0.12, 0.15);
+  const muted = rgb(0.38, 0.35, 0.43);
 
-  page.drawText("Pasitos", { x: 360, y: 556, size: 28, font: bold, color: rgb(1, 1, 1) });
-  page.drawText("Certificado digital institucional", {
-    x: 294,
-    y: 472,
-    size: 17,
-    font: regular,
-    color: rgb(0.18, 0.18, 0.22),
-  });
+  page.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(0.995, 0.992, 1) });
+  page.drawRectangle({ x: 12, y: 12, width: 818, height: 571, borderColor: purple, borderWidth: 1.4 });
+  page.drawRectangle({ x: 24, y: 24, width: 794, height: 547, borderColor: lavender, borderWidth: 1 });
+  page.drawRectangle({ x: 54, y: 432, width: 78, height: 151, color: purple });
+  page.drawRectangle({ x: 54, y: 407, width: 39, height: 39, color: purple });
+  page.drawRectangle({ x: 93, y: 407, width: 39, height: 39, color: purple });
 
-  page.drawText("Se certifica que", { x: 356, y: 420, size: 14, font: regular, color: rgb(0.35, 0.34, 0.4) });
-  page.drawText(data.studentName.slice(0, 45), {
-    x: 118,
-    y: 360,
-    size: 36,
-    font: bold,
-    color: rgb(0.03, 0.45, 0.68),
-  });
-  page.drawLine({ start: { x: 116, y: 346 }, end: { x: 572, y: 346 }, thickness: 1, color: rgb(0.66, 0.39, 0.84) });
-  page.drawText("ha completado satisfactoriamente", {
-    x: 252,
-    y: 312,
-    size: 14,
-    font: regular,
-    color: rgb(0.35, 0.34, 0.4),
-  });
-  page.drawText(data.course.slice(0, 55), { x: 118, y: 270, size: 22, font: bold, color: rgb(0.12, 0.12, 0.16) });
+  page.drawText("Pasitos", { x: 335, y: 523, size: 46, font: bold, color: purple });
+  drawCenteredText(page, "EDUCATION & HEALTH A.C.", 500, 11, bold, rgb(0.74, 0.34, 0.86));
+  drawCenteredText(page, "Certificado digital institucional", 476, 12, regular, muted);
 
-  page.drawText(`Emision: ${dateText(data.issueDate)}`, { x: 118, y: 225, size: 12, font: regular, color: rgb(0.28, 0.28, 0.34) });
-  page.drawText(`Vencimiento: ${dateText(data.expiresAt)}`, { x: 118, y: 204, size: 12, font: regular, color: rgb(0.28, 0.28, 0.34) });
-  page.drawText(`Calificacion: ${formatGrade(data.grade)}`, { x: 118, y: 183, size: 12, font: bold, color: rgb(0.03, 0.45, 0.68) });
-  page.drawText("Firma criptografica GPG institucional", {
-    x: 118,
-    y: 148,
-    size: 12,
-    font: bold,
-    color: rgb(0.66, 0.39, 0.84),
-  });
-  page.drawLine({ start: { x: 118, y: 135 }, end: { x: 360, y: 135 }, thickness: 1.1, color: rgb(0.16, 0.43, 0.95) });
-  page.drawText(`ID: ${data.id}`, { x: 118, y: 111, size: 9, font: regular, color: rgb(0.32, 0.31, 0.36) });
-  page.drawText(`Huella: ${truncateMiddle(data.contentHash, 18, 12)}`, {
-    x: 118,
-    y: 94,
-    size: 8.5,
-    font: regular,
-    color: rgb(0.32, 0.31, 0.36),
-  });
-  page.drawText(`Algoritmo: ${data.signatureAlgorithm ?? "Pendiente"}`, {
-    x: 118,
-    y: 78,
-    size: 8.5,
-    font: regular,
-    color: rgb(0.32, 0.31, 0.36),
-  });
+  page.drawText("NO. DE CERTIFICADO", { x: 638, y: 520, size: 10, font: bold, color: ink });
+  page.drawRectangle({ x: 628, y: 492, width: 168, height: 24, borderColor: purple, borderWidth: 1, color: rgb(1, 1, 1) });
+  page.drawText(data.id.slice(0, 26), { x: 642, y: 499, size: 11, font: bold, color: purpleDark });
+  page.drawText("Emitido el", { x: 648, y: 466, size: 10, font: bold, color: purpleDark });
+  page.drawText(dateText(data.issueDate), { x: 648, y: 451, size: 9.5, font: regular, color: ink });
 
-  page.drawImage(qrImage, { x: 632, y: 164, width: 126, height: 126 });
-  page.drawText("Verificacion publica", { x: 637, y: 141, size: 10, font: bold, color: rgb(0.66, 0.39, 0.84) });
-  page.drawText(verificationUrl, { x: 568, y: 122, size: 7.5, font: regular, color: rgb(0.16, 0.43, 0.95) });
+  page.drawText("CAPACITACION", { x: 65, y: 508, size: 8.5, font: bold, color: rgb(1, 1, 1) });
+  page.drawText("QUE", { x: 81, y: 493, size: 8.5, font: bold, color: rgb(1, 1, 1) });
+  page.drawText("TRANSFORMA", { x: 64, y: 478, size: 8.5, font: bold, color: rgb(1, 1, 1) });
+  page.drawText("VIDAS", { x: 78, y: 463, size: 8.5, font: bold, color: rgb(1, 1, 1) });
+
+  drawCenteredText(page, "CERTIFICADO DE PARTICIPACION", 422, 28, bold, ink);
+  page.drawLine({ start: { x: 256, y: 405 }, end: { x: 363, y: 405 }, thickness: 1, color: lavender });
+  page.drawRectangle({ x: 374, y: 394, width: 94, height: 23, color: purple });
+  page.drawText(resultLabel(data.result).toUpperCase(), { x: 388, y: 401, size: 9.5, font: bold, color: rgb(1, 1, 1) });
+  page.drawLine({ start: { x: 481, y: 405 }, end: { x: 587, y: 405 }, thickness: 1, color: lavender });
+
+  drawCenteredText(page, "Se certifica que:", 364, 13, regular, ink);
+  drawCenteredText(page, safeLine(data.studentName, 42), 320, 34, bold, ink);
+  page.drawLine({ start: { x: 222, y: 303 }, end: { x: 620, y: 303 }, thickness: 1.2, color: lavender });
+  drawCenteredText(page, "ha completado satisfactoriamente el programa de capacitacion en:", 272, 12, regular, ink);
+  drawCenteredText(page, safeLine(data.course, 42).toUpperCase(), 226, 30, bold, purpleDark);
+
+  const courseDates = data.courseStartDate || data.courseEndDate
+    ? `Periodo: ${dateText(data.courseStartDate)} al ${dateText(data.courseEndDate)}`
+    : "Periodo: no especificado";
+  drawCenteredText(page, courseDates, 203, 10.5, regular, muted);
+  drawCenteredText(page, `Calificacion: ${formatGrade(data.grade)}   |   Resultado: ${resultLabel(data.result)}`, 184, 11.5, bold, muted);
+
+  page.drawText("Firma digital institucional", { x: 112, y: 118, size: 12, font: bold, color: purpleDark });
+  page.drawLine({ start: { x: 112, y: 106 }, end: { x: 328, y: 106 }, thickness: 1, color: lavender });
+  page.drawText(`Algoritmo: ${data.signatureAlgorithm ?? "GPG"}`, { x: 112, y: 86, size: 8.5, font: regular, color: muted });
+  page.drawText(`Huella: ${truncateMiddle(data.contentHash, 18, 12)}`, { x: 112, y: 72, size: 8.5, font: regular, color: muted });
+  page.drawText("Documento emitido con firma digital y protegido contra alteraciones.", { x: 112, y: 54, size: 8.5, font: italic, color: muted });
+
+  page.drawRectangle({ x: 615, y: 60, width: 170, height: 120, borderColor: lavender, borderWidth: 1 });
+  page.drawImage(qrImage, { x: 628, y: 88, width: 72, height: 72 });
+  page.drawText("FOLIO DE VERIFICACION", { x: 708, y: 145, size: 8.5, font: bold, color: purpleDark });
+  page.drawText(data.id.slice(0, 18), { x: 708, y: 126, size: 10, font: bold, color: purple });
+  page.drawText("Escanea el QR o ingresa a:", { x: 708, y: 103, size: 7.5, font: regular, color: ink });
+  page.drawText(verificationUrl.replace("https://", "").replace("http://", ""), { x: 708, y: 89, size: 6.3, font: regular, color: purpleDark });
+  page.drawText("No contiene CURP, fecha de nacimiento ni correo.", { x: 628, y: 70, size: 7, font: regular, color: muted });
 
   return Buffer.from(await pdf.save());
 }

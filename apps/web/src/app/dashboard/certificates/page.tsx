@@ -12,7 +12,7 @@ import { BatchCertificateForm } from "@/components/certificates/batch-certificat
 import { PendingCertificatesPanel } from "@/components/certificates/pending-certificates-panel";
 import { StatusPill } from "@/components/ui/status-pill";
 import { requirePagePermission } from "@/lib/auth";
-import { formatGrade } from "@/lib/certificate-batch";
+import { formatGrade, resultLabel } from "@/lib/certificate-batch";
 import { certificateStatus, certificateStatusLabel } from "@/lib/certificates";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -55,6 +55,7 @@ export default async function CertificatesPage({
     revoked?: string;
     rejected?: string;
     deleted?: string;
+    duplicate?: string;
   }>;
 }) {
   const user = await requirePagePermission("VIEW_CERTIFICATES");
@@ -122,45 +123,89 @@ export default async function CertificatesPage({
       {params.revoked ? <div className="notice">Certificado revocado correctamente.</div> : null}
       {params.rejected ? <div className="notice">Certificado rechazado correctamente.</div> : null}
       {params.deleted ? <div className="notice">Certificado eliminado de los listados activos.</div> : null}
+      {params.duplicate ? (
+        <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c" }}>
+          Ya existe un certificado vigente o pendiente para esta persona en este curso. Si necesitas corregirlo, primero revoca o rechaza el certificado anterior.
+        </div>
+      ) : null}
 
       {canIssue ? (
         <section className="grid grid-2" style={{ marginBottom: 18 }}>
           <div className="card">
             <h2 className="section-title">Emision individual</h2>
             <form action={issueCertificateAction} className="form-grid">
-              <div className="field">
-                <label htmlFor="studentName">Nombre de la persona</label>
-                <input id="studentName" name="studentName" required />
-              </div>
-              <div className="field">
-                <label htmlFor="course">Curso o programa</label>
-                <input id="course" name="course" required />
-              </div>
-              <div className="field">
-                <label htmlFor="grade">Calificacion</label>
-                <input id="grade" name="grade" type="number" min="0" max="100" step="0.01" inputMode="decimal" required />
+              <div className="grid grid-2">
+                <div className="field">
+                  <label htmlFor="firstName">Nombre(s)</label>
+                  <input id="firstName" name="firstName" required />
+                </div>
+                <div className="field">
+                  <label htmlFor="lastName">Apellido(s)</label>
+                  <input id="lastName" name="lastName" required />
+                </div>
               </div>
               <div className="grid grid-2">
                 <div className="field">
-                  <label htmlFor="issueDate">Fecha de emision</label>
-                  <input id="issueDate" name="issueDate" type="date" required defaultValue={today} />
+                  <label htmlFor="birthDate">Fecha de nacimiento</label>
+                  <input id="birthDate" name="birthDate" type="date" required />
                 </div>
                 <div className="field">
-                  <label htmlFor="expiresAt">Vencimiento opcional</label>
-                  <input id="expiresAt" name="expiresAt" type="date" />
+                  <label htmlFor="curp">CURP</label>
+                  <input id="curp" name="curp" required minLength={18} maxLength={18} />
                 </div>
+              </div>
+              <div className="grid grid-2">
+                <div className="field">
+                  <label htmlFor="email">Correo electronico</label>
+                  <input id="email" name="email" type="email" required />
+                </div>
+                <div className="field">
+                  <label htmlFor="course">Curso o programa</label>
+                  <input id="course" name="course" required />
+                </div>
+              </div>
+              <div className="grid grid-2">
+                <div className="field">
+                  <label htmlFor="courseStartDate">Fecha de inicio</label>
+                  <input id="courseStartDate" name="courseStartDate" type="date" required />
+                </div>
+                <div className="field">
+                  <label htmlFor="courseEndDate">Fecha de termino</label>
+                  <input id="courseEndDate" name="courseEndDate" type="date" required />
+                </div>
+              </div>
+              <div className="grid grid-2">
+                <div className="field">
+                  <label htmlFor="grade">Calificacion</label>
+                  <input id="grade" name="grade" type="number" min="0" max="100" step="0.01" inputMode="decimal" required />
+                </div>
+                <div className="field">
+                  <label htmlFor="result">Resultado</label>
+                  <select id="result" name="result" required defaultValue="ACREDITADO">
+                    <option value="ACREDITADO">Acreditado</option>
+                    <option value="NO_ACREDITADO">No acreditado</option>
+                    <option value="PENDIENTE">Pendiente</option>
+                  </select>
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="issueDate">Fecha de emision</label>
+                <input id="issueDate" name="issueDate" type="date" required defaultValue={today} />
               </div>
               <div className="field">
                 <label htmlFor="observations">Observaciones opcionales</label>
                 <textarea id="observations" name="observations" />
               </div>
+              <p className="page-description" style={{ margin: 0 }}>
+                El servidor bloquea duplicados vigentes o pendientes por CURP y curso; si falta CURP usa nombre, apellidos y fecha de nacimiento.
+              </p>
               <button className="button" type="submit"><Plus size={17} /> {issueButtonText}</button>
             </form>
           </div>
 
           <div className="card">
             <h2 className="section-title">Emision en lote</h2>
-            <BatchCertificateForm action={issueBatchCertificatesAction} submitLabel={batchButtonText} today={today} />
+            <BatchCertificateForm action={issueBatchCertificatesAction} submitLabel={batchButtonText} />
           </div>
         </section>
       ) : null}
@@ -189,9 +234,10 @@ export default async function CertificatesPage({
                 <th>ID</th>
                 <th>Persona</th>
                 <th>Curso</th>
-                <th>Calificacion</th>
+                <th>Resultado / calificacion</th>
                 <th>Estado</th>
                 <th>Fechas</th>
+                <th>Datos internos</th>
                 <th>Creado / firma</th>
                 <th>Huella</th>
                 <th>Acciones</th>
@@ -208,9 +254,28 @@ export default async function CertificatesPage({
                     <td className="hash">{certificate.id}</td>
                     <td>{certificate.studentName}</td>
                     <td>{certificate.course}</td>
-                    <td>{formatGrade(certificate.grade)}</td>
+                    <td>{resultLabel(certificate.result)}<br /><strong>{formatGrade(certificate.grade)}</strong></td>
                     <td><StatusPill value={status}>{certificateStatusLabel(status)}</StatusPill></td>
-                    <td>{formatDate(certificate.issueDate)}<br />{certificate.expiresAt ? `Vence ${formatDate(certificate.expiresAt)}` : "Sin vencimiento"}</td>
+                    <td>
+                      <strong>Emision:</strong> {formatDate(certificate.issueDate)}
+                      <br />
+                      <strong>Curso:</strong> {certificate.courseStartDate ? formatDate(certificate.courseStartDate) : "-"} - {certificate.courseEndDate ? formatDate(certificate.courseEndDate) : "-"}
+                      <br />
+                      <span className="page-description" style={{ margin: 0 }}>{certificate.expiresAt ? `Vence ${formatDate(certificate.expiresAt)}` : "Sin vencimiento"}</span>
+                    </td>
+                    <td>
+                      {user.role === "LECTOR" ? (
+                        <span className="page-description">Datos sensibles restringidos</span>
+                      ) : (
+                        <>
+                          <strong>CURP:</strong> <span className="hash">{certificate.curp ?? "-"}</span>
+                          <br />
+                          <strong>Email:</strong> {certificate.email ?? "-"}
+                          <br />
+                          <strong>Nacimiento:</strong> {certificate.birthDate ? formatDate(certificate.birthDate) : "-"}
+                        </>
+                      )}
+                    </td>
                     <td>
                       <strong>Creado:</strong> {userLabel(usersById, certificate.createdByUserId ?? certificate.issuedByUserId)}
                       <br />

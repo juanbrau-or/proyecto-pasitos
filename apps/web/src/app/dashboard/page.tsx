@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, FileArchive, ScrollText, Stamp } from "lucide-react";
+import { Activity, AlertTriangle, FileArchive, PenLine, Stamp } from "lucide-react";
 import { StatusPill } from "@/components/ui/status-pill";
 import { getDashboardMetrics, getRecentActivity } from "@/lib/analytics";
 import { requirePagePermission } from "@/lib/auth";
@@ -19,7 +19,7 @@ export default async function DashboardPage({
         <div>
           <p className="eyebrow">Resumen operativo</p>
           <h1 className="page-title">Panel interno</h1>
-          <p className="page-description">Vista rapida de certificados, expedientes, documentos y eventos relevantes.</p>
+          <p className="page-description">Vista rapida de certificados, expedientes seguros y eventos relevantes.</p>
         </div>
       </header>
 
@@ -45,10 +45,10 @@ export default async function DashboardPage({
           </div>
         </div>
         <div className="card metric-card">
-          <ScrollText color="var(--pink)" />
+          <PenLine color="var(--pink)" />
           <div>
-            <p className="metric-label">Documentos pendientes</p>
-            <p className="metric-value">{metrics.pendingDocuments}</p>
+            <p className="metric-label">Certificados pendientes</p>
+            <p className="metric-value">{metrics.pendingCertificates}</p>
           </div>
         </div>
       </section>
@@ -59,8 +59,8 @@ export default async function DashboardPage({
           <div className="grid">
             <p><strong>{metrics.activeCertificates}</strong> certificados vigentes</p>
             <p><strong>{metrics.expiredCertificates}</strong> certificados vencidos</p>
-            <p><strong>{metrics.signedDocuments}</strong> documentos firmados</p>
-            <p><strong>{metrics.rejectedDocuments}</strong> documentos rechazados</p>
+            <p><strong>{metrics.pendingCertificates}</strong> certificados pendientes de firma</p>
+            <p><strong>{metrics.secureFiles}</strong> expedientes cifrados activos</p>
           </div>
         </div>
 

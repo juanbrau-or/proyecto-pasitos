@@ -18,6 +18,19 @@ async function removeCertificates(certificateIds: string[]) {
   await prisma.certificate.deleteMany({ where: { id: { in: certificateIds } } });
 }
 
+async function removePreviousSmokeCertificates() {
+  const previous = await prisma.certificate.findMany({
+    where: {
+      OR: [
+        { curp: { in: ["AUAS000110HJCLML07", "NISS010211MJCNXF04"] } },
+        { email: { in: ["smoke.admin@example.com", "smoke.staff@example.com"] } },
+      ],
+    },
+    select: { id: true },
+  });
+  await removeCertificates(previous.map((certificate) => certificate.id));
+}
+
 async function assertValidSignature(certificateId: string) {
   const verification = await verifyCertificateCryptography(certificateId);
   assert(verification.found, `${certificateId}: certificado no encontrado`);
@@ -31,13 +44,20 @@ async function main() {
   const createdIds: string[] = [];
 
   try {
+    await removePreviousSmokeCertificates();
     const adminCertificate = await issueCertificate(
       {
-        studentName: "Smoke Admin Álvarez",
+        firstName: "Smoke Admin",
+        lastName: "Alvarez",
+        birthDate: new Date("2000-01-10T00:00:00.000Z"),
+        curp: "AUAS000110HJCLML07",
+        email: "smoke.admin@example.com",
         course: "Prueba de firma GPG desde issueCertificate con acentos",
+        courseStartDate: new Date("2026-05-01T00:00:00.000Z"),
+        courseEndDate: new Date("2027-05-29T00:00:00.000Z"),
         grade: "97.50",
+        result: "ACREDITADO",
         issueDate: new Date("2026-05-29T00:00:00.000Z"),
-        expiresAt: new Date("2027-05-29T00:00:00.000Z"),
       },
       admin,
     );
@@ -49,11 +69,17 @@ async function main() {
 
     const pendingCertificate = await issueCertificate(
       {
-        studentName: "Smoke Staff Niñez",
+        firstName: "Smoke Staff",
+        lastName: "Ninez",
+        birthDate: new Date("2001-02-11T00:00:00.000Z"),
+        curp: "NISS010211MJCNXF04",
+        email: "smoke.staff@example.com",
         course: "Prueba de firma posterior con ñ",
+        courseStartDate: new Date("2026-05-01T00:00:00.000Z"),
+        courseEndDate: new Date("2027-05-29T00:00:00.000Z"),
         grade: "91",
+        result: "ACREDITADO",
         issueDate: new Date("2026-05-29T00:00:00.000Z"),
-        expiresAt: null,
       },
       staff,
     );

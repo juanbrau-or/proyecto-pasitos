@@ -37,7 +37,7 @@ Para que los certificados demo firmados, vencidos y revocados tengan firmas GPG 
 El proyecto demo usa SQLite en `apps/web/prisma/dev.db`. Para regenerar una base local desde cero en desarrollo:
 
 ```bash
-pnpm --filter web prisma db push --force-reset
+pnpm --filter web exec prisma db push --force-reset
 pnpm --filter web db:seed
 ```
 
@@ -62,6 +62,14 @@ uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
 El servicio usa `GNUPGHOME` o `GPG_HOME`. En desarrollo local, el default estable es `services/signing/data/gnupg` cuando se arranca desde `services/signing`. No borres esa carpeta si quieres conservar la misma llave demo entre reinicios.
+
+La passphrase demo default del keyring local es:
+
+```txt
+pasitos-dev-gpg-passphrase-change-me
+```
+
+Cambiala para entornos reales. Si cambias o regeneras la llave GPG local, resetea la base demo y vuelve a ejecutar seed para que los certificados firmados sean verificables con la llave actual.
 
 Health check y fingerprint:
 
@@ -119,10 +127,10 @@ Abre el modelo `User` para consultar usuarios, roles, estado activo y fecha de c
 3. Entra como ADMIN y firma el certificado pendiente.
 4. En `/verify/[id]`, revisa la tarjeta principal y abre `Mas informacion tecnica y criptografica`.
 5. Usa `Ver PDF` para abrirlo inline y `Descargar PDF` para forzar descarga.
-6. Entra como ADMIN y firma un documento pendiente.
-7. Sube un expediente y abre preview.
-8. Entra como LECTOR para comprobar que solo ve metadatos.
-9. Entra como ADMIN y revisa Auditoria.
+6. Sube un expediente dentro de una subcarpeta y abre preview.
+7. Entra como LECTOR para comprobar que solo ve metadatos.
+8. Entra como ADMIN y revisa Analitica y Auditoria.
+9. Abre `/aviso-de-privacidad`.
 
 Si la verificacion publica muestra "firma no verificable", confirma que `services/signing` este corriendo, que `SIGNING_SERVICE_URL` apunte al puerto correcto y que `SIGNING_SERVICE_TOKEN` coincida entre la app web y el servicio.
 

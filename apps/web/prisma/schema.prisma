@@ -24,9 +24,6 @@ model User {
   revokedCertificates  Certificate[] @relation("CertificateRevokedBy")
   rejectedCertificates Certificate[] @relation("CertificateRejectedBy")
   deletedCertificates  Certificate[] @relation("CertificateDeletedBy")
-  createdDocuments     Document[]    @relation("DocumentCreatedBy")
-  signedDocuments      Document[]    @relation("DocumentSignedBy")
-  rejectedDocuments    Document[]    @relation("DocumentRejectedBy")
   createdSecureFiles   SecureFile[]  @relation("SecureFileCreatedBy")
   deletedSecureFiles   SecureFile[]  @relation("SecureFileDeletedBy")
   createdSecureFolders SecureFolder[] @relation("SecureFolderCreatedBy")
@@ -39,8 +36,16 @@ model User {
 model Certificate {
   id                 String    @id
   studentName        String
+  firstName          String?
+  lastName           String?
+  birthDate          DateTime?
+  curp               String?
+  email              String?
   course             String
+  courseStartDate    DateTime?
+  courseEndDate      DateTime?
   grade              Decimal   @default(0)
+  result             String    @default("PENDIENTE")
   issueDate          DateTime
   expiresAt          DateTime?
   contentHash        String
@@ -75,9 +80,19 @@ model Certificate {
   deletedBy  User? @relation("CertificateDeletedBy", fields: [deletedByUserId], references: [id])
 
   @@index([studentName])
+  @@index([firstName])
+  @@index([lastName])
+  @@index([birthDate])
+  @@index([curp])
+  @@index([email])
   @@index([course])
+  @@index([courseStartDate])
+  @@index([courseEndDate])
+  @@index([result])
   @@index([status])
   @@index([deletedAt])
+  @@index([curp, course])
+  @@index([firstName, lastName, birthDate, course])
   @@index([issuedByUserId])
   @@index([createdByUserId])
   @@index([signedByUserId])
@@ -85,35 +100,6 @@ model Certificate {
   @@index([rejectedByUserId])
   @@index([deletedByUserId])
   @@map("certificates")
-}
-
-model Document {
-  id                 String    @id
-  title              String
-  content            String
-  status             String
-  contentHash        String
-  signature          String?
-  signatureAlgorithm String?
-  signingKeyId       String?
-  signedByUserId     String?
-  signedAt           DateTime?
-  rejectedByUserId   String?
-  rejectedAt         DateTime?
-  rejectionReason    String?
-  createdByUserId    String
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-
-  createdBy  User  @relation("DocumentCreatedBy", fields: [createdByUserId], references: [id])
-  signedBy   User? @relation("DocumentSignedBy", fields: [signedByUserId], references: [id])
-  rejectedBy User? @relation("DocumentRejectedBy", fields: [rejectedByUserId], references: [id])
-
-  @@index([status])
-  @@index([createdByUserId])
-  @@index([signedByUserId])
-  @@index([rejectedByUserId])
-  @@map("documents")
 }
 
 model SecureFile {
@@ -135,7 +121,7 @@ model SecureFile {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  folder SecureFolder? @relation(fields: [folderId], references: [id])
+  folder SecureFolder? @relation(fields: [folderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   createdBy User        @relation("SecureFileCreatedBy", fields: [createdByUserId], references: [id])
   deletedBy User?       @relation("SecureFileDeletedBy", fields: [deletedByUserId], references: [id])
 
@@ -149,8 +135,9 @@ model SecureFile {
 
 model SecureFolder {
   id              String    @id
-  name            String    @unique
+  name            String
   description     String?
+  parentId        String?
   createdByUserId String
   deletedAt       DateTime?
   deletedByUserId String?
@@ -158,9 +145,12 @@ model SecureFolder {
   updatedAt       DateTime  @updatedAt
 
   files SecureFile[]
+  parent SecureFolder?  @relation("SecureFolderTree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children SecureFolder[] @relation("SecureFolderTree")
   createdBy User  @relation("SecureFolderCreatedBy", fields: [createdByUserId], references: [id])
   deletedBy User? @relation("SecureFolderDeletedBy", fields: [deletedByUserId], references: [id])
 
+  @@index([parentId])
   @@index([deletedAt])
   @@index([createdByUserId])
   @@index([deletedByUserId])

@@ -86,7 +86,7 @@ def ensure_key() -> str:
 
     name = os.getenv("PASITOS_GPG_NAME") or os.getenv("GPG_KEY_NAME") or "Pasitos Institucional"
     email = os.getenv("PASITOS_GPG_EMAIL") or os.getenv("GPG_KEY_EMAIL") or "firma@pasitos.local"
-    passphrase = os.getenv("PASITOS_GPG_PASSPHRASE") or os.getenv("GPG_PASSPHRASE") or "dev-gpg-passphrase-change-me"
+    passphrase = os.getenv("PASITOS_GPG_PASSPHRASE") or os.getenv("GPG_PASSPHRASE") or "pasitos-dev-gpg-passphrase-change-me"
     key_input = gpg.gen_key_input(
         name_real=name,
         name_email=email,
@@ -126,7 +126,7 @@ def sign(request: SignRequest) -> SignResponse:
     fingerprint = ensure_key()
     payload = request.payload
     payload_data = payload_bytes(payload)
-    passphrase = os.getenv("PASITOS_GPG_PASSPHRASE") or os.getenv("GPG_PASSPHRASE") or "dev-gpg-passphrase-change-me"
+    passphrase = os.getenv("PASITOS_GPG_PASSPHRASE") or os.getenv("GPG_PASSPHRASE") or "pasitos-dev-gpg-passphrase-change-me"
 
     with NamedTemporaryFile("wb", delete=False) as payload_file:
         payload_file.write(payload_data)
@@ -141,7 +141,7 @@ def sign(request: SignRequest) -> SignResponse:
                 detach=True,
                 clearsign=False,
                 binary=False,
-                extra_args=["--digest-algo", "SHA256"],
+                extra_args=["--pinentry-mode", "loopback", "--digest-algo", "SHA256"],
             )
     finally:
         Path(payload_path).unlink(missing_ok=True)

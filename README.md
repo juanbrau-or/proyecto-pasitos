@@ -1,6 +1,6 @@
 # Pasitos Plataforma Interna
 
-Sistema administrativo para certificados digitales, firma criptografica GPG, expedientes cifrados, auditoria y analitica basica.
+Sistema administrativo para certificados digitales, firma criptografica GPG, expedientes cifrados con carpetas anidadas, auditoria, analitica visual y aviso de privacidad.
 
 ## Inicio rapido
 

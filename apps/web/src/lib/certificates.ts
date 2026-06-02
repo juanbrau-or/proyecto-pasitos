@@ -1,6 +1,16 @@
 import { prisma } from "@/lib/db/prisma";
 import { recordAudit, type AuditActor } from "@/lib/audit";
-import { normalizeGrade, type CertificateBatchStudent, type GradeValue } from "@/lib/certificate-batch";
+import {
+  normalizeCertificateResult,
+  normalizeCurp,
+  normalizeEmail,
+  normalizeGrade,
+  validateCurp,
+  validateEmail,
+  type CertificateBatchStudent,
+  type CertificateResult,
+  type GradeValue,
+} from "@/lib/certificate-batch";
 import { generateCertificatePdf, certificateVerificationUrl } from "@/lib/certificate-pdf";
 import { canonicalJson, randomId, sha256Hex } from "@/lib/hash";
 import { can } from "@/lib/rbac";
@@ -9,9 +19,16 @@ import { certificatePdfStorageKey, writePrivateFile } from "@/lib/storage";
 import type { CertificateStatus } from "@/types/domain";
 
 interface CertificateInput {
-  studentName: string;
+  firstName: string;
+  lastName: string;
+  birthDate: Date;
+  curp: string;
+  email: string;
   course: string;
+  courseStartDate: Date;
+  courseEndDate: Date;
   grade: string;
+  result: CertificateResult | string;
   issueDate: Date;
   expiresAt?: Date | null;
   observations?: string | null;
@@ -28,8 +45,16 @@ interface CertificateCanonicalSource {
   id?: string;
   certificateId?: string;
   studentName: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  birthDate?: DateLike | null;
+  curp?: string | null;
+  email?: string | null;
   course: string;
+  courseStartDate?: DateLike | null;
+  courseEndDate?: DateLike | null;
   grade: GradeValue;
+  result?: string | null;
   issueDate: DateLike;
   expiresAt?: DateLike | null;
   createdByUserId?: string | null;
@@ -59,20 +84,76 @@ export interface CertificateCryptoVerification {
   canonicalPayloadMatchesCurrentData?: boolean;
 }
 
+export class DuplicateCertificateError extends Error {
+  constructor(message = "Ya existe un certificado vigente o pendiente para esta persona en este curso. Si necesitas corregirlo, primero revoca o rechaza el certificado anterior.") {
+    super(message);
+    this.name = "DuplicateCertificateError";
+  }
+}
+
 function normalizeText(value: FormDataEntryValue | string | null | undefined): string {
   return String(value ?? "").trim();
 }
 
 export function parseDateInput(value: FormDataEntryValue | string | null | undefined): Date {
   const text = normalizeText(value);
-  if (!text) return new Date();
-  return new Date(`${text}T00:00:00.000Z`);
+  if (!text) throw new Error("La fecha es obligatoria.");
+  return parseIsoDateOnly(text, "fecha");
 }
 
 export function parseOptionalDateInput(value: FormDataEntryValue | string | null | undefined): Date | null {
   const text = normalizeText(value);
   if (!text) return null;
-  return new Date(`${text}T00:00:00.000Z`);
+  return parseIsoDateOnly(text, "fecha opcional");
+}
+
+function parseIsoDateOnly(text: string, fieldName: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error(`${fieldName} debe usar formato YYYY-MM-DD.`);
+  const date = new Date(`${text}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) {
+    throw new Error(`${fieldName} no es valida.`);
+  }
+  return date;
+}
+
+function normalizePersonText(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function normalizeComparable(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function fullName(firstName: string, lastName: string): string {
+  return `${normalizePersonText(firstName)} ${normalizePersonText(lastName)}`.trim();
+}
+
+function normalizedResult(value: string | null | undefined): CertificateResult {
+  return normalizeCertificateResult(value ?? "PENDIENTE");
+}
+
+function identityFields(input: CertificateCanonicalSource) {
+  const firstName = normalizePersonText(input.firstName ?? input.studentName.split(" ").slice(0, 1).join(" "));
+  const lastName = normalizePersonText(input.lastName ?? input.studentName.split(" ").slice(1).join(" "));
+  return {
+    firstName,
+    lastName,
+    birthDate: input.birthDate ? isoDate(input.birthDate, "birthDate") : null,
+    curp: input.curp ? normalizeCurp(input.curp) : null,
+    email: input.email ? normalizeEmail(input.email) : null,
+  };
+}
+
+function courseDateFields(input: CertificateCanonicalSource) {
+  return {
+    courseStartDate: input.courseStartDate ? isoDate(input.courseStartDate, "courseStartDate") : null,
+    courseEndDate: input.courseEndDate ? isoDate(input.courseEndDate, "courseEndDate") : null,
+  };
 }
 
 export function certificateStatus(certificate: {
@@ -127,12 +208,22 @@ function createdByUserId(input: CertificateCanonicalSource): string {
 }
 
 export function buildCertificateCanonicalContent(input: CertificateCanonicalSource) {
+  const identity = identityFields(input);
+  const courseDates = courseDateFields(input);
   return {
-    version: "certificate-content-v1",
+    version: "certificate-content-v2",
     certificateId: certificateId(input),
     studentName: input.studentName.trim(),
+    firstName: identity.firstName,
+    lastName: identity.lastName,
+    birthDate: identity.birthDate,
+    curp: identity.curp,
+    email: identity.email,
     course: input.course.trim(),
+    courseStartDate: courseDates.courseStartDate,
+    courseEndDate: courseDates.courseEndDate,
     grade: normalizeCanonicalGrade(input.grade),
+    result: normalizedResult(input.result),
     issueDate: isoDate(input.issueDate, "issueDate"),
     expiresAt: input.expiresAt ? isoDate(input.expiresAt, "expiresAt") : null,
     createdByUserId: createdByUserId(input),
@@ -146,13 +237,23 @@ export function calculateCertificateContentHash(input: CertificateCanonicalSourc
 export function buildCertificateCanonicalPayload(input: CertificateCanonicalSource): string {
   if (!input.signedByUserId) throw new Error("El firmante es obligatorio para el payload canonico.");
   if (!input.signedAt) throw new Error("La fecha de firma es obligatoria para el payload canonico.");
+  const identity = identityFields(input);
+  const courseDates = courseDateFields(input);
 
   return canonicalJson({
-    version: "certificate-v1",
+    version: "certificate-v2",
     certificateId: certificateId(input),
     studentName: input.studentName.trim(),
+    firstName: identity.firstName,
+    lastName: identity.lastName,
+    birthDate: identity.birthDate,
+    curp: identity.curp,
+    email: identity.email,
     course: input.course.trim(),
+    courseStartDate: courseDates.courseStartDate,
+    courseEndDate: courseDates.courseEndDate,
     grade: normalizeCanonicalGrade(input.grade),
+    result: normalizedResult(input.result),
     issueDate: isoDate(input.issueDate, "issueDate"),
     expiresAt: input.expiresAt ? isoDate(input.expiresAt, "expiresAt") : null,
     createdByUserId: createdByUserId(input),
@@ -209,6 +310,103 @@ export async function signAndVerifyCertificatePayload(canonicalPayload: string) 
   return signed;
 }
 
+function normalizeCertificateInput(input: CertificateInput) {
+  const firstName = normalizePersonText(input.firstName);
+  const lastName = normalizePersonText(input.lastName);
+  const studentName = fullName(firstName, lastName);
+  const course = normalizePersonText(input.course);
+  const curp = validateCurp(input.curp);
+  const email = validateEmail(input.email);
+  const grade = normalizeGrade(input.grade);
+  const result = normalizeCertificateResult(input.result);
+
+  if (!firstName || !lastName || !studentName) throw new Error("Nombre(s) y apellido(s) son obligatorios.");
+  if (!course) throw new Error("Curso o programa es obligatorio.");
+  if (!curp.ok) throw new Error(curp.message);
+  if (!email.ok) throw new Error(email.message);
+  if (!(input.birthDate instanceof Date) || Number.isNaN(input.birthDate.getTime())) throw new Error("Fecha de nacimiento invalida.");
+  if (!(input.courseStartDate instanceof Date) || Number.isNaN(input.courseStartDate.getTime())) throw new Error("Fecha de inicio invalida.");
+  if (!(input.courseEndDate instanceof Date) || Number.isNaN(input.courseEndDate.getTime())) throw new Error("Fecha de termino invalida.");
+  if (input.courseEndDate.getTime() < input.courseStartDate.getTime()) {
+    throw new Error("La fecha de termino debe ser posterior o igual a la fecha de inicio.");
+  }
+  if (!(input.issueDate instanceof Date) || Number.isNaN(input.issueDate.getTime())) throw new Error("Fecha de emision invalida.");
+
+  return {
+    firstName,
+    lastName,
+    studentName,
+    birthDate: input.birthDate,
+    curp: curp.curp,
+    email: email.email,
+    course,
+    courseStartDate: input.courseStartDate,
+    courseEndDate: input.courseEndDate,
+    grade,
+    result,
+    issueDate: input.issueDate,
+    expiresAt: input.expiresAt ?? input.courseEndDate,
+  };
+}
+
+function isBlockingDuplicate(certificate: {
+  status: string;
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+  rejectedAt: Date | null;
+  deletedAt: Date | null;
+}): boolean {
+  if (certificate.deletedAt || certificate.revokedAt || certificate.rejectedAt) return false;
+  if (certificate.status === "PENDING_SIGNATURE") return true;
+  if (certificate.status !== "SIGNED") return false;
+  return !certificate.expiresAt || certificate.expiresAt.getTime() >= Date.now();
+}
+
+async function assertNoActiveDuplicateCertificate(input: ReturnType<typeof normalizeCertificateInput>): Promise<void> {
+  const candidates = await prisma.certificate.findMany({
+    where: {
+      deletedAt: null,
+      status: { in: ["SIGNED", "PENDING_SIGNATURE"] },
+      OR: [
+        { curp: input.curp },
+        {
+          firstName: input.firstName,
+          lastName: input.lastName,
+          birthDate: input.birthDate,
+        },
+      ],
+    },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      birthDate: true,
+      curp: true,
+      course: true,
+      status: true,
+      expiresAt: true,
+      revokedAt: true,
+      rejectedAt: true,
+      deletedAt: true,
+    },
+  });
+
+  const courseKey = normalizeComparable(input.course);
+  const firstNameKey = normalizeComparable(input.firstName);
+  const lastNameKey = normalizeComparable(input.lastName);
+  const duplicate = candidates.find((certificate) => {
+    if (normalizeComparable(certificate.course) !== courseKey) return false;
+    const curpMatches = certificate.curp ? normalizeCurp(certificate.curp) === input.curp : false;
+    const fallbackMatches =
+      normalizeComparable(certificate.firstName ?? "") === firstNameKey &&
+      normalizeComparable(certificate.lastName ?? "") === lastNameKey &&
+      certificate.birthDate?.toISOString().slice(0, 10) === input.birthDate.toISOString().slice(0, 10);
+    return (curpMatches || fallbackMatches) && isBlockingDuplicate(certificate);
+  });
+
+  if (duplicate) throw new DuplicateCertificateError();
+}
+
 export async function issueCertificate(input: CertificateInput, actor: AuditActor) {
   if (!can(actor.role, "ISSUE_CERTIFICATE")) {
     await recordAudit({
@@ -221,21 +419,25 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
     throw new Error("No tienes permisos para emitir certificados.");
   }
 
-  const studentName = input.studentName.trim();
-  const course = input.course.trim();
-  const grade = normalizeGrade(input.grade);
-  if (!studentName || !course) {
-    throw new Error("Nombre y curso son obligatorios.");
-  }
+  const normalized = normalizeCertificateInput(input);
+  await assertNoActiveDuplicateCertificate(normalized);
 
   const id = randomId("cert");
   const contentHash = calculateCertificateContentHash({
     certificateId: id,
-    studentName,
-    course,
-    grade,
-    issueDate: input.issueDate,
-    expiresAt: input.expiresAt ?? null,
+    studentName: normalized.studentName,
+    firstName: normalized.firstName,
+    lastName: normalized.lastName,
+    birthDate: normalized.birthDate,
+    curp: normalized.curp,
+    email: normalized.email,
+    course: normalized.course,
+    courseStartDate: normalized.courseStartDate,
+    courseEndDate: normalized.courseEndDate,
+    grade: normalized.grade,
+    result: normalized.result,
+    issueDate: normalized.issueDate,
+    expiresAt: normalized.expiresAt,
     createdByUserId: actor.id,
   });
   const pdfStorageKey = certificatePdfStorageKey(id);
@@ -249,11 +451,19 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
     signedAt = new Date();
     canonicalPayload = buildCertificateCanonicalPayload({
       certificateId: id,
-      studentName,
-      course,
-      grade,
-      issueDate: input.issueDate,
-      expiresAt: input.expiresAt ?? null,
+      studentName: normalized.studentName,
+      firstName: normalized.firstName,
+      lastName: normalized.lastName,
+      birthDate: normalized.birthDate,
+      curp: normalized.curp,
+      email: normalized.email,
+      course: normalized.course,
+      courseStartDate: normalized.courseStartDate,
+      courseEndDate: normalized.courseEndDate,
+      grade: normalized.grade,
+      result: normalized.result,
+      issueDate: normalized.issueDate,
+      expiresAt: normalized.expiresAt,
       createdByUserId: actor.id,
       signedByUserId: actor.id,
       signedAt,
@@ -280,11 +490,19 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
   const certificate = await prisma.certificate.create({
     data: {
       id,
-      studentName,
-      course,
-      grade,
-      issueDate: input.issueDate,
-      expiresAt: input.expiresAt ?? null,
+      studentName: normalized.studentName,
+      firstName: normalized.firstName,
+      lastName: normalized.lastName,
+      birthDate: normalized.birthDate,
+      curp: normalized.curp,
+      email: normalized.email,
+      course: normalized.course,
+      courseStartDate: normalized.courseStartDate,
+      courseEndDate: normalized.courseEndDate,
+      grade: normalized.grade,
+      result: normalized.result,
+      issueDate: normalized.issueDate,
+      expiresAt: normalized.expiresAt,
       contentHash: storedContentHash,
       canonicalPayload,
       canonicalPayloadHash,
@@ -312,16 +530,13 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
     resourceType: "certificate",
     resourceId: id,
     status: "SUCCESS",
-    detail: signed ? `Issued and signed for ${studentName}` : `Created pending signature for ${studentName}`,
+    detail: signed ? `Issued and signed for ${normalized.studentName}` : `Created pending signature for ${normalized.studentName}`,
   });
 
   return certificate;
 }
 
 export async function issueBatchCertificates(input: {
-  course: string;
-  issueDate: Date;
-  expiresAt?: Date | null;
   students: CertificateBatchStudent[];
 }, actor: AuditActor) {
   if (!can(actor.role, "ISSUE_CERTIFICATE_BATCH")) {
@@ -337,13 +552,17 @@ export async function issueBatchCertificates(input: {
 
   const students = input.students
     .map((student) => ({
-      studentName: student.studentName.trim(),
+      ...student,
+      firstName: student.firstName.trim(),
+      lastName: student.lastName.trim(),
+      course: student.course.trim(),
       grade: normalizeGrade(student.grade),
+      result: normalizeCertificateResult(student.result),
     }))
-    .filter((student) => student.studentName);
+    .filter((student) => student.firstName && student.lastName && student.course);
 
-  if (!input.course.trim() || students.length === 0) {
-    throw new Error("Curso y al menos una persona con calificacion son obligatorios.");
+  if (students.length === 0) {
+    throw new Error("El lote requiere al menos una persona con los campos completos.");
   }
 
   const certificates = [];
@@ -351,11 +570,17 @@ export async function issueBatchCertificates(input: {
     certificates.push(
       await issueCertificate(
         {
-          studentName: student.studentName,
-          course: input.course,
+          firstName: student.firstName,
+          lastName: student.lastName,
+          birthDate: parseDateInput(student.birthDate),
+          curp: student.curp,
+          email: student.email,
+          course: student.course,
+          courseStartDate: parseDateInput(student.courseStartDate),
+          courseEndDate: parseDateInput(student.courseEndDate),
           grade: student.grade,
-          issueDate: input.issueDate,
-          expiresAt: input.expiresAt ?? null,
+          result: student.result,
+          issueDate: parseDateInput(student.issueDate),
         },
         actor,
       ),

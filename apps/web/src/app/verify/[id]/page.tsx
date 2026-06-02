@@ -1,7 +1,7 @@
 import { Download, ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { StatusPill } from "@/components/ui/status-pill";
-import { formatGrade } from "@/lib/certificate-batch";
+import { formatGrade, resultLabel } from "@/lib/certificate-batch";
 import {
   certificateStatus,
   verifyCertificateCryptography,
@@ -186,6 +186,10 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
               <dd>{certificate.course}</dd>
             </div>
             <div>
+              <dt>Resultado</dt>
+              <dd>{resultLabel(certificate.result)}</dd>
+            </div>
+            <div>
               <dt>Calificacion</dt>
               <dd>{formatGrade(certificate.grade)}</dd>
             </div>
@@ -194,8 +198,8 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
               <dd>{formatDate(certificate.issueDate)}</dd>
             </div>
             <div>
-              <dt>Vencimiento</dt>
-              <dd>{certificate.expiresAt ? formatDate(certificate.expiresAt) : "Sin vencimiento"}</dd>
+              <dt>Periodo</dt>
+              <dd>{formatDate(certificate.courseStartDate)} - {formatDate(certificate.courseEndDate)}</dd>
             </div>
           </dl>
 
@@ -222,6 +226,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
               </p>
             )}
             <Link className="outline-button" href="/verify">Verificar otro</Link>
+            <Link className="outline-button" href="/aviso-de-privacidad">Aviso de privacidad</Link>
           </div>
         </div>
 
@@ -236,7 +241,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
               <p><strong>Hash:</strong> SHA-256</p>
               <p><strong>Huella:</strong></p>
               <p className="hash">{certificate.contentHash}</p>
-              <p><strong>Payload firmado:</strong> {certificate.canonicalPayload ? "Persistido" : "No disponible"}</p>
+              <p><strong>Payload firmado:</strong> {certificate.canonicalPayload ? "Persistido internamente, no publico por contener datos personales." : "No disponible"}</p>
               <p><strong>Hash del payload firmado:</strong></p>
               <p className="hash">{certificate.canonicalPayloadHash ?? "No disponible"}</p>
               {verification.expectedCanonicalPayloadHash ? (
@@ -286,8 +291,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
           </div>
 
           <div className="technical-note">
-            <strong>Payload canonico firmado:</strong>
-            {certificate.canonicalPayload ? <pre className="signature-box">{certificate.canonicalPayload}</pre> : <p>No disponible.</p>}
+            <strong>Privacidad:</strong> el payload canonico completo no se muestra publicamente porque protege datos internos como CURP, fecha de nacimiento y correo electronico.
           </div>
         </details>
       </section>

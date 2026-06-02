@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   deleteCertificate,
+  DuplicateCertificateError,
   issueBatchCertificates,
   issueCertificate,
   parseDateInput,
-  parseOptionalDateInput,
   rejectCertificate,
   revokeCertificate,
   signPendingCertificates,
@@ -21,17 +21,31 @@ function isCsvFile(value: FormDataEntryValue | null): value is File {
 
 export async function issueCertificateAction(formData: FormData) {
   const actor = await requirePermission("ISSUE_CERTIFICATE", { resourceType: "certificate" });
-  const certificate = await issueCertificate(
-    {
-      studentName: String(formData.get("studentName") ?? ""),
-      course: String(formData.get("course") ?? ""),
-      grade: String(formData.get("grade") ?? ""),
-      issueDate: parseDateInput(formData.get("issueDate")),
-      expiresAt: parseOptionalDateInput(formData.get("expiresAt")),
-      observations: String(formData.get("observations") ?? ""),
-    },
-    actor,
-  );
+  let certificate: Awaited<ReturnType<typeof issueCertificate>>;
+  try {
+    certificate = await issueCertificate(
+      {
+        firstName: String(formData.get("firstName") ?? ""),
+        lastName: String(formData.get("lastName") ?? ""),
+        birthDate: parseDateInput(formData.get("birthDate")),
+        curp: String(formData.get("curp") ?? ""),
+        email: String(formData.get("email") ?? ""),
+        course: String(formData.get("course") ?? ""),
+        courseStartDate: parseDateInput(formData.get("courseStartDate")),
+        courseEndDate: parseDateInput(formData.get("courseEndDate")),
+        grade: String(formData.get("grade") ?? ""),
+        result: String(formData.get("result") ?? ""),
+        issueDate: parseDateInput(formData.get("issueDate")),
+        observations: String(formData.get("observations") ?? ""),
+      },
+      actor,
+    );
+  } catch (error) {
+    if (error instanceof DuplicateCertificateError) {
+      redirect("/dashboard/certificates?duplicate=1");
+    }
+    throw error;
+  }
 
   revalidatePath("/dashboard/certificates");
   redirect(`/dashboard/certificates?created=${certificate.id}&status=${certificate.status}`);
@@ -57,9 +71,6 @@ export async function issueBatchCertificatesAction(formData: FormData) {
 
   const certificates = await issueBatchCertificates(
     {
-      course: String(formData.get("course") ?? ""),
-      issueDate: parseDateInput(formData.get("issueDate")),
-      expiresAt: parseOptionalDateInput(formData.get("expiresAt")),
       students: parsed.students,
     },
     actor,

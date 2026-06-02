@@ -113,9 +113,23 @@ select {
   background: rgba(255, 255, 255, 0.14);
 }
 
+.nav-link.active {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+  box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.72);
+}
+
 .sidebar-footer {
   margin-top: auto;
   justify-content: space-between;
+}
+
+.privacy-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .icon-button {
@@ -203,6 +217,48 @@ select {
   font-size: 32px;
   font-weight: 800;
   color: var(--blue);
+}
+
+.chart-card {
+  min-height: 340px;
+}
+
+.chart-card.wide {
+  grid-column: 1 / -1;
+}
+
+.period-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.period-tabs a {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #d9cceb;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 800;
+  color: var(--purple-dark);
+  background: #fff;
+}
+
+.period-tabs a.active {
+  color: #fff;
+  border-color: var(--blue);
+  background: var(--blue);
+}
+
+.empty-chart {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--surface-soft);
+  border: 1px dashed var(--line);
+  border-radius: 8px;
 }
 
 .section-title {
@@ -394,7 +450,8 @@ select {
 }
 
 .login-shell,
-.verify-shell {
+.verify-shell,
+.privacy-shell {
   min-height: 100vh;
   display: grid;
   place-items: center;
@@ -430,9 +487,39 @@ select {
   gap: 18px;
 }
 
+.public-footer,
+.privacy-public-link {
+  color: var(--purple-dark);
+  font-weight: 800;
+}
+
+.public-footer {
+  text-align: center;
+}
+
+.privacy-public-link {
+  display: inline-block;
+  margin-top: 16px;
+}
+
 .login-card,
 .verify-card {
   width: min(100%, 520px);
+}
+
+.privacy-card {
+  width: min(100%, 900px);
+  display: grid;
+  gap: 18px;
+}
+
+.privacy-card section {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.privacy-card p {
+  line-height: 1.65;
 }
 
 .verify-result-card {
@@ -557,6 +644,145 @@ select {
   background: white;
 }
 
+.explorer-shell {
+  display: grid;
+  gap: 18px;
+}
+
+.explorer-topbar,
+.explorer-actions,
+.explorer-section,
+.preview-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 18px;
+}
+
+.explorer-topbar {
+  display: grid;
+  gap: 14px;
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.breadcrumb a {
+  color: var(--purple-dark);
+}
+
+.breadcrumb-separator {
+  margin-right: 8px;
+  color: #b6a9c8;
+}
+
+.explorer-search {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 170px auto;
+  gap: 10px;
+  align-items: end;
+  width: 100%;
+}
+
+.input-with-icon {
+  position: relative;
+}
+
+.input-with-icon svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+
+.input-with-icon input {
+  padding-left: 38px;
+}
+
+.explorer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.explorer-actions details {
+  position: relative;
+}
+
+.explorer-actions summary {
+  list-style: none;
+}
+
+.explorer-actions summary::-webkit-details-marker {
+  display: none;
+}
+
+.inline-panel {
+  width: min(420px, calc(100vw - 72px));
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.file-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.file-tile {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  padding: 12px;
+}
+
+.file-tile-main {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--ink);
+}
+
+.file-tile-main svg {
+  color: var(--purple-dark);
+  flex: 0 0 auto;
+}
+
+.file-tile-main small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tile-actions {
+  margin-top: 10px;
+}
+
+.tile-actions summary {
+  cursor: pointer;
+  color: var(--purple-dark);
+  font-weight: 800;
+}
+
+.tile-actions form {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
 @media (max-width: 980px) {
   .app-shell {
     grid-template-columns: 1fr;
@@ -585,6 +811,10 @@ select {
 
   .page-header {
     display: grid;
+  }
+
+  .explorer-search {
+    grid-template-columns: 1fr;
   }
 }
 

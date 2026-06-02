@@ -19,11 +19,9 @@ const emptyCsvResult: CertificateBatchParseResult = {
 export function BatchCertificateForm({
   action,
   submitLabel,
-  today,
 }: {
   action: ServerAction;
   submitLabel: string;
-  today: string;
 }) {
   const [mode, setMode] = useState<BatchMode>("manual");
   const [manualEntries, setManualEntries] = useState("");
@@ -52,21 +50,6 @@ export function BatchCertificateForm({
 
   return (
     <form action={action} className="form-grid">
-      <div className="field">
-        <label htmlFor="batchCourse">Curso o programa</label>
-        <input id="batchCourse" name="course" required />
-      </div>
-      <div className="grid grid-2">
-        <div className="field">
-          <label htmlFor="batchIssueDate">Fecha de emision</label>
-          <input id="batchIssueDate" name="issueDate" type="date" required defaultValue={today} />
-        </div>
-        <div className="field">
-          <label htmlFor="batchExpiresAt">Vencimiento opcional</label>
-          <input id="batchExpiresAt" name="expiresAt" type="date" />
-        </div>
-      </div>
-
       <div className="button-row" role="tablist" aria-label="Modo de captura">
         <button className={mode === "manual" ? "button" : "outline-button"} type="button" onClick={() => setMode("manual")}>
           <FileText size={17} /> Captura manual
@@ -86,7 +69,7 @@ export function BatchCertificateForm({
             required
             value={manualEntries}
             onChange={(event) => setManualEntries(event.target.value)}
-            placeholder={"Ana Lopez, 95\nCarlos Ramirez, 88.5\nMaria Torres, 100"}
+            placeholder={"Ana Maria, Lopez Hernandez, 2001-05-18, LOHA010518MJCPRNA4, ana@example.com, Puericultura, 2026-01-10, 2026-03-20, 95, ACREDITADO, 2026-03-28"}
           />
         </div>
       ) : (
@@ -116,13 +99,17 @@ export function BatchCertificateForm({
               <thead>
                 <tr>
                   <th>Persona</th>
+                  <th>Curso</th>
+                  <th>Resultado</th>
                   <th>Calificacion</th>
                 </tr>
               </thead>
               <tbody>
                 {result.students.slice(0, 8).map((student, index) => (
-                  <tr key={`${student.studentName}-${index}`}>
-                    <td>{student.studentName}</td>
+                  <tr key={`${student.curp}-${index}`}>
+                    <td>{student.firstName} {student.lastName}</td>
+                    <td>{student.course}</td>
+                    <td>{student.result}</td>
                     <td>{student.grade}</td>
                   </tr>
                 ))}

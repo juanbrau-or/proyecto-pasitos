@@ -1,4 +1,5 @@
 import { Search, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 export default async function VerifyPage({
@@ -31,6 +32,7 @@ export default async function VerifyPage({
           </div>
           <button className="button" type="submit"><Search size={17} /> Verificar</button>
         </form>
+        <Link className="privacy-public-link" href="/aviso-de-privacidad">Aviso de privacidad</Link>
       </section>
     </main>
   );

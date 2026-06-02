@@ -6,7 +6,7 @@ El proyecto es un monorepo simple:
 
 - `apps/web`: aplicacion Next.js con Prisma.
 - `services/signing`: servicio FastAPI para firma GPG usando `python-gnupg`.
-- `apps/web/.pasitos-storage/private`: almacenamiento local privado demo para PDFs generados y archivos cifrados.
+- `storage/private`: almacenamiento local privado demo para PDFs y archivos cifrados.
 - `docs`: documentacion funcional, tecnica y de seguridad.
 
 ## Aplicacion web
@@ -21,9 +21,12 @@ La app web implementa:
 - generacion de PDFs con `pdf-lib`;
 - QR de verificacion con `qrcode`;
 - cifrado AES-256-GCM para expedientes;
-- carpetas internas para organizar expedientes cifrados.
-- parsing CSV local para emision masiva de certificados sin dependencia externa.
-- verificacion publica con tarjeta principal, detalles tecnicos colapsados y PDF inline/attachment.
+- explorador de expedientes con carpetas anidadas;
+- parsing CSV local para emision masiva;
+- graficas con `recharts`;
+- aviso publico de privacidad.
+
+El modulo de documentos/firma institucional separado fue eliminado. No se elimina el servicio de firma porque certificados lo usan.
 
 ## Servicio de firma
 
@@ -35,31 +38,31 @@ La app web implementa:
 - `GET /health`
 - `GET /fingerprint`
 
-El servicio genera una llave GPG de desarrollo si no existe una llave secreta configurada. En produccion se debe montar un `GNUPGHOME` persistente y proteger la passphrase.
+El servicio firma bytes UTF-8 exactos en modo detached. Usa `--pinentry-mode loopback` para que GPG pueda firmar con passphrase en procesos no interactivos. El default demo de passphrase coincide con `.env.example`: `pasitos-dev-gpg-passphrase-change-me`.
 
-`POST /sign` y `POST /verify-signature` reciben `payload` como string exacto. El servicio no reserializa objetos JSON ni normaliza contenido: firma los bytes UTF-8 de ese string en modo detached y verifica la firma contra los mismos bytes. Las respuestas de diagnostico incluyen modo de firma, hash SHA-256 del payload, longitud en bytes, fingerprint y estado GPG.
+## Certificados
 
-## Integracion
+`Certificate` guarda los campos internos:
 
-La app web llama al servicio de firma mediante `SIGNING_SERVICE_URL` y envia `SIGNING_SERVICE_TOKEN` en `x-signing-token`. Los payloads se serializan de forma canonica antes de firmar o verificar, y se envian al servicio como texto ya canonico.
+- `firstName`, `lastName`, `birthDate`, `curp`, `email`;
+- `course`, `courseStartDate`, `courseEndDate`;
+- `grade`, `result`, `issueDate`, `expiresAt`;
+- evidencia GPG: `canonicalPayload`, `canonicalPayloadHash`, `signature`, `signatureAlgorithm`, `signingKeyId`, `signedByUserId`, `signedAt`.
 
-Para certificados, la app centraliza la serializacion en `buildCertificateCanonicalPayload`. El payload firmado exacto se persiste en `Certificate.canonicalPayload` y su SHA-256 en `Certificate.canonicalPayloadHash`. La verificacion usa ese string persistido, no una reconstruccion, y distingue firma invalida, payload heredado incompleto y servicio GPG no disponible.
+`studentName` se conserva como nombre completo para listados, verificacion y compatibilidad.
 
-## Persistencia
+El payload canonico es version `certificate-v2`. Incluye el registro interno completo y se persiste como string exacto firmado. La verificacion criptografica usa ese string persistido, no reconstruye el payload como fuente principal.
 
-La configuracion demo usa SQLite para facilitar instalacion local:
+## Expedientes
 
-```env
-DATABASE_URL="file:./dev.db"
-```
+`SecureFolder` tiene relacion autorreferencial:
 
-El schema esta en `apps/web/prisma/schema.prisma`.
+- `parentId`;
+- `parent`;
+- `children`.
 
-Los modelos principales para este cambio son:
+La carpeta `folder_general` funciona como raiz visual `Inicio`. Las carpetas usan soft delete; la eliminacion solo se permite si no contienen archivos activos ni subcarpetas activas. `SecureFile.folderId` apunta a la carpeta actual del archivo.
 
-- `Certificate`, con estados `PENDING_SIGNATURE`, `SIGNED`, `REJECTED`, `REVOKED` y `DELETED` por soft delete.
-- `Certificate.canonicalPayload` y `Certificate.canonicalPayloadHash`, para verificar firmas contra el payload exacto firmado.
-- `Certificate.grade` usa `Decimal @default(0)` en SQLite para permitir `db push` sobre bases demo existentes; la aplicacion lo valida como campo requerido entre 0 y 100 con maximo 2 decimales.
-- `Certificate` tambien registra `REJECTED` con `rejectedAt`, `rejectedByUserId` y `rejectionReason` para certificados pendientes que ADMIN decide no firmar.
-- `SecureFolder`, para carpetas de expedientes.
-- `SecureFile`, relacionado con `SecureFolder` y con soft delete auditado.
+## Analitica y auditoria
+
+La analitica prepara agregados en servidor y envia datos no sensibles a componentes cliente de Recharts. La auditoria sigue visible solo para ADMIN y separa graficas agregadas del detalle completo, que inicia colapsado.

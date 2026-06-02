@@ -2,7 +2,7 @@ import { Activity, AlertTriangle, FileArchive, PenLine, Stamp } from "lucide-rea
 import { StatusPill } from "@/components/ui/status-pill";
 import { getDashboardMetrics, getRecentActivity } from "@/lib/analytics";
 import { requirePagePermission } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
+import { formatAuditAction, formatAuditStatus, formatDateTime } from "@/lib/format";
 
 export default async function DashboardPage({
   searchParams,
@@ -19,13 +19,13 @@ export default async function DashboardPage({
         <div>
           <p className="eyebrow">Resumen operativo</p>
           <h1 className="page-title">Panel interno</h1>
-          <p className="page-description">Vista rapida de certificados, expedientes seguros y eventos relevantes.</p>
+          <p className="page-description">Vista rápida de certificados, expedientes seguros y eventos relevantes.</p>
         </div>
       </header>
 
       {params.denied ? (
         <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c" }}>
-          La accion solicitada no esta disponible para tu rol.
+          La acción solicitada no está disponible para tu rol.
         </div>
       ) : null}
 
@@ -65,16 +65,16 @@ export default async function DashboardPage({
         </div>
 
         <div className="card">
-          <h2 className="section-title">Auditoria reciente</h2>
+          <h2 className="section-title">Auditoría reciente</h2>
           <div className="grid">
-            {activity.length === 0 ? <p className="page-description">Aun no hay actividad registrada.</p> : null}
+            {activity.length === 0 ? <p className="page-description">Aún no hay actividad registrada.</p> : null}
             {activity.map((event) => (
               <div key={event.id} className="button-row" style={{ justifyContent: "space-between", borderBottom: "1px solid var(--line)", paddingBottom: 10 }}>
                 <div>
-                  <p style={{ margin: 0, fontWeight: 800 }}>{event.action}</p>
+                  <p style={{ margin: 0, fontWeight: 800 }}>{formatAuditAction(event.action)}</p>
                   <p className="page-description" style={{ margin: 0 }}>{formatDateTime(event.timestamp)}</p>
                 </div>
-                <StatusPill value={event.status}>{event.status}</StatusPill>
+                <StatusPill value={event.status}>{formatAuditStatus(event.status)}</StatusPill>
               </div>
             ))}
           </div>
@@ -83,11 +83,11 @@ export default async function DashboardPage({
 
       {metrics.auditDenied > 0 ? (
         <div className="notice" style={{ marginTop: 18 }}>
-          <AlertTriangle size={16} /> Se han registrado {metrics.auditDenied} eventos denegados. ADMIN puede revisarlos en Auditoria.
+          <AlertTriangle size={16} /> Se han registrado {metrics.auditDenied} eventos denegados. Pueden revisarse en Auditoría.
         </div>
       ) : (
         <div className="notice" style={{ marginTop: 18 }}>
-          <Activity size={16} /> Operacion sin denegaciones registradas en la auditoria demo.
+          <Activity size={16} /> Operación sin denegaciones registradas en la auditoría demo.
         </div>
       )}
     </>

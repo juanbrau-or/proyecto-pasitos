@@ -60,14 +60,14 @@ function normalizeGradeNumber(value: number): string {
 
 export function validateGrade(value: GradeValue): { ok: true; grade: string } | { ok: false; message: string } {
   const text = String(value ?? "").trim();
-  if (!text) return { ok: false, message: "La calificacion es obligatoria." };
+  if (!text) return { ok: false, message: "La calificación es obligatoria." };
   if (!gradePattern.test(text)) {
-    return { ok: false, message: "La calificacion debe ser un numero entre 0 y 100 con maximo 2 decimales." };
+    return { ok: false, message: "La calificación debe ser un número entre 0 y 100 con máximo 2 decimales." };
   }
 
   const numeric = Number(text);
   if (!Number.isFinite(numeric) || numeric < 0 || numeric > 100) {
-    return { ok: false, message: "La calificacion debe estar entre 0 y 100." };
+    return { ok: false, message: "La calificación debe estar entre 0 y 100." };
   }
 
   return { ok: true, grade: normalizeGradeNumber(numeric) };
@@ -81,7 +81,7 @@ export function normalizeGrade(value: GradeValue): string {
 
 export function formatGrade(value: GradeValue): string {
   const result = validateGrade(value);
-  return result.ok ? result.grade : String(value ?? "Sin calificacion").trim();
+  return result.ok ? result.grade : String(value ?? "Sin calificación").trim();
 }
 
 export function normalizeCertificateResult(value: unknown): CertificateResult {
@@ -111,7 +111,7 @@ export function normalizeCurp(value: unknown): string {
 export function validateCurp(value: unknown): { ok: true; curp: string } | { ok: false; message: string } {
   const curp = normalizeCurp(value);
   if (!curp) return { ok: false, message: "La CURP es obligatoria." };
-  if (!curpPattern.test(curp)) return { ok: false, message: "La CURP debe tener un formato valido de 18 caracteres." };
+  if (!curpPattern.test(curp)) return { ok: false, message: "La CURP debe tener un formato válido de 18 caracteres." };
   return { ok: true, curp };
 }
 
@@ -121,8 +121,8 @@ export function normalizeEmail(value: unknown): string {
 
 export function validateEmail(value: unknown): { ok: true; email: string } | { ok: false; message: string } {
   const email = normalizeEmail(value);
-  if (!email) return { ok: false, message: "El correo electronico es obligatorio." };
-  if (!emailPattern.test(email)) return { ok: false, message: "El correo electronico no tiene formato valido." };
+  if (!email) return { ok: false, message: "El correo electrónico es obligatorio." };
+  if (!emailPattern.test(email)) return { ok: false, message: "El correo electrónico no tiene formato válido." };
   return { ok: true, email };
 }
 
@@ -132,7 +132,7 @@ export function validateDateText(value: unknown, label: string): { ok: true; val
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return { ok: false, message: `${label} debe usar formato YYYY-MM-DD.` };
   const date = new Date(`${text}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) {
-    return { ok: false, message: `${label} no es una fecha valida.` };
+    return { ok: false, message: `${label} no es una fecha válida.` };
   }
   return { ok: true, value: text };
 }
@@ -222,13 +222,13 @@ function validateStudent(row: number, raw: Record<keyof CertificateBatchStudent,
   if (!birthDate.ok) errors.push({ row, message: birthDate.message });
   const courseStartDate = validateDateText(raw.courseStartDate, "Fecha de inicio");
   if (!courseStartDate.ok) errors.push({ row, message: courseStartDate.message });
-  const courseEndDate = validateDateText(raw.courseEndDate, "Fecha de termino");
+  const courseEndDate = validateDateText(raw.courseEndDate, "Fecha de término");
   if (!courseEndDate.ok) errors.push({ row, message: courseEndDate.message });
-  const issueDate = validateDateText(raw.issueDate, "Fecha de emision");
+  const issueDate = validateDateText(raw.issueDate, "Fecha de emisión");
   if (!issueDate.ok) errors.push({ row, message: issueDate.message });
 
   if (courseStartDate.ok && courseEndDate.ok && courseEndDate.value < courseStartDate.value) {
-    errors.push({ row, message: "La fecha de termino debe ser posterior o igual a la fecha de inicio." });
+    errors.push({ row, message: "La fecha de término debe ser posterior o igual a la fecha de inicio." });
   }
 
   const curp = validateCurp(raw.curp);
@@ -242,7 +242,7 @@ function validateStudent(row: number, raw: Record<keyof CertificateBatchStudent,
   try {
     result = normalizeCertificateResult(raw.result);
   } catch (error) {
-    errors.push({ row, message: error instanceof Error ? error.message : "Resultado invalido." });
+    errors.push({ row, message: error instanceof Error ? error.message : "Resultado inválido." });
   }
 
   const valid =
@@ -291,7 +291,7 @@ export function parseManualCertificateEntries(text: string): CertificateBatchPar
 
     const fields = parsed.records[0]?.fields.map((field) => field.trim()) ?? [];
     if (fields.length !== 11) {
-      errors.push({ row: index + 1, message: "Usa 11 columnas: nombres, apellidos, fechaNacimiento, curp, email, curso, fechaInicio, fechaTermino, calificacion, resultado, fechaEmision." });
+      errors.push({ row: index + 1, message: "Usa 11 columnas: nombres, apellidos, fechaNacimiento, CURP, email, curso, fechaInicio, fechaTermino, calificación, resultado, fechaEmision." });
       return;
     }
 
@@ -323,7 +323,7 @@ export function parseCertificateCsv(text: string): CertificateBatchParseResult {
   const students: CertificateBatchStudent[] = [];
 
   if (!text.trim()) {
-    return { students, errors: [{ row: 0, message: "El archivo CSV esta vacio." }] };
+    return { students, errors: [{ row: 0, message: "El archivo CSV está vacío." }] };
   }
 
   if (records.length === 0) return { students, errors };

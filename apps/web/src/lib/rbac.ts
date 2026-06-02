@@ -31,14 +31,14 @@ export const roleLabels: Record<Role, string> = {
   ADMIN: "Administrador",
   STAFF: "Staff",
   LECTOR: "Lector",
-  PUBLICO: "Publico",
+  PUBLICO: "Público",
 };
 
 export const roleDescriptions: Record<Role, string> = {
-  ADMIN: "Acceso completo, firma criptografica institucional y auditoria.",
-  STAFF: "Operacion diaria: certificados y expedientes sin firma institucional.",
+  ADMIN: "Acceso completo, firma criptográfica institucional y auditoría.",
+  STAFF: "Operación diaria: certificados y expedientes sin firma institucional.",
   LECTOR: "Consulta interna sin mutaciones ni acceso a contenido desencriptado.",
-  PUBLICO: "Verificacion publica de certificados sin sesion.",
+  PUBLICO: "Verificación pública de certificados sin sesión.",
 };
 
 export const rolePermissions: Record<Role, Permission[]> = {
@@ -117,8 +117,8 @@ export const navItems: Array<{
   { href: "/dashboard", label: "Resumen", permission: "VIEW_SUMMARY" },
   { href: "/dashboard/certificates", label: "Certificados", permission: "VIEW_CERTIFICATES" },
   { href: "/dashboard/files", label: "Expedientes seguros", permission: "VIEW_FILE_METADATA" },
-  { href: "/dashboard/analytics", label: "Analitica", permission: "VIEW_ANALYTICS" },
-  { href: "/dashboard/audit", label: "Auditoria", permission: "VIEW_AUDIT" },
+  { href: "/dashboard/analytics", label: "Analítica", permission: "VIEW_ANALYTICS" },
+  { href: "/dashboard/audit", label: "Auditoría", permission: "VIEW_AUDIT" },
   { href: "/dashboard/users", label: "Usuarios", permission: "MANAGE_USERS" },
 ];
 

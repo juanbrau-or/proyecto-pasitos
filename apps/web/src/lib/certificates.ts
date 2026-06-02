@@ -12,11 +12,13 @@ import {
   type GradeValue,
 } from "@/lib/certificate-batch";
 import { generateCertificatePdf, certificateVerificationUrl } from "@/lib/certificate-pdf";
-import { canonicalJson, randomId, sha256Hex } from "@/lib/hash";
+import { canonicalJson, sha256Hex } from "@/lib/hash";
+import { formatCertificateStatus } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { signPayload, verifyPayloadSignature } from "@/lib/signing-service";
 import { certificatePdfStorageKey, writePrivateFile } from "@/lib/storage";
 import type { CertificateStatus } from "@/types/domain";
+import { randomBytes } from "crypto";
 
 interface CertificateInput {
   firstName: string;
@@ -111,7 +113,7 @@ function parseIsoDateOnly(text: string, fieldName: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error(`${fieldName} debe usar formato YYYY-MM-DD.`);
   const date = new Date(`${text}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) {
-    throw new Error(`${fieldName} no es valida.`);
+    throw new Error(`${fieldName} no es válida.`);
   }
   return date;
 }
@@ -172,27 +174,35 @@ export function certificateStatus(certificate: {
 }
 
 export function certificateStatusLabel(status: CertificateStatus): string {
-  return {
-    PENDING_SIGNATURE: "Pendiente de firma",
-    VALID: "Firmado vigente",
-    EXPIRED: "Firmado vencido",
-    REVOKED: "Revocado",
-    REJECTED: "Rechazado",
-    DELETED: "Eliminado",
-    NOT_FOUND: "No encontrado",
-  }[status];
+  return formatCertificateStatus(status);
+}
+
+const certificateIdAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generateCertificateIdCandidate(): string {
+  const bytes = randomBytes(16);
+  return Array.from(bytes, (byte) => certificateIdAlphabet[byte & 31]).join("");
+}
+
+export async function generateCertificateId(): Promise<string> {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const id = generateCertificateIdCandidate();
+    const existing = await prisma.certificate.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return id;
+  }
+  throw new Error("No fue posible generar un folio único de certificado.");
 }
 
 function certificateId(input: CertificateCanonicalSource): string {
   const id = input.certificateId ?? input.id;
-  if (!id) throw new Error("El ID del certificado es obligatorio para el payload canonico.");
+  if (!id) throw new Error("El ID del certificado es obligatorio para el payload canónico.");
   return id;
 }
 
 function isoDate(value: DateLike, fieldName: string): string {
   const date = typeof value === "string" ? new Date(value) : value;
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
-    throw new Error(`Fecha invalida en ${fieldName}.`);
+    throw new Error(`Fecha inválida en ${fieldName}.`);
   }
   return date.toISOString();
 }
@@ -203,7 +213,7 @@ function normalizeCanonicalGrade(value: GradeValue): string {
 
 function createdByUserId(input: CertificateCanonicalSource): string {
   const id = input.createdByUserId ?? input.issuedByUserId;
-  if (!id) throw new Error("El creador del certificado es obligatorio para el payload canonico.");
+  if (!id) throw new Error("El creador del certificado es obligatorio para el payload canónico.");
   return id;
 }
 
@@ -235,8 +245,8 @@ export function calculateCertificateContentHash(input: CertificateCanonicalSourc
 }
 
 export function buildCertificateCanonicalPayload(input: CertificateCanonicalSource): string {
-  if (!input.signedByUserId) throw new Error("El firmante es obligatorio para el payload canonico.");
-  if (!input.signedAt) throw new Error("La fecha de firma es obligatoria para el payload canonico.");
+  if (!input.signedByUserId) throw new Error("El firmante es obligatorio para el payload canónico.");
+  if (!input.signedAt) throw new Error("La fecha de firma es obligatoria para el payload canónico.");
   const identity = identityFields(input);
   const courseDates = courseDateFields(input);
 
@@ -277,7 +287,7 @@ export async function signAndVerifyCertificatePayload(canonicalPayload: string) 
   if (signed.payload !== canonicalPayload) {
     throw new Error(
       [
-        "El servicio de firma devolvio un payload distinto al enviado.",
+        "El servicio de firma devolvió un payload distinto al enviado.",
         `signPayloadHash=${signed.payloadHash ?? "no-reportado"}`,
         `localPayloadHash=${localPayloadHash}`,
         `signPayloadBytes=${signed.payloadBytes ?? "no-reportado"}`,
@@ -324,13 +334,13 @@ function normalizeCertificateInput(input: CertificateInput) {
   if (!course) throw new Error("Curso o programa es obligatorio.");
   if (!curp.ok) throw new Error(curp.message);
   if (!email.ok) throw new Error(email.message);
-  if (!(input.birthDate instanceof Date) || Number.isNaN(input.birthDate.getTime())) throw new Error("Fecha de nacimiento invalida.");
-  if (!(input.courseStartDate instanceof Date) || Number.isNaN(input.courseStartDate.getTime())) throw new Error("Fecha de inicio invalida.");
-  if (!(input.courseEndDate instanceof Date) || Number.isNaN(input.courseEndDate.getTime())) throw new Error("Fecha de termino invalida.");
+  if (!(input.birthDate instanceof Date) || Number.isNaN(input.birthDate.getTime())) throw new Error("Fecha de nacimiento inválida.");
+  if (!(input.courseStartDate instanceof Date) || Number.isNaN(input.courseStartDate.getTime())) throw new Error("Fecha de inicio inválida.");
+  if (!(input.courseEndDate instanceof Date) || Number.isNaN(input.courseEndDate.getTime())) throw new Error("Fecha de término inválida.");
   if (input.courseEndDate.getTime() < input.courseStartDate.getTime()) {
-    throw new Error("La fecha de termino debe ser posterior o igual a la fecha de inicio.");
+    throw new Error("La fecha de término debe ser posterior o igual a la fecha de inicio.");
   }
-  if (!(input.issueDate instanceof Date) || Number.isNaN(input.issueDate.getTime())) throw new Error("Fecha de emision invalida.");
+  if (!(input.issueDate instanceof Date) || Number.isNaN(input.issueDate.getTime())) throw new Error("Fecha de emisión inválida.");
 
   return {
     firstName,
@@ -422,7 +432,7 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
   const normalized = normalizeCertificateInput(input);
   await assertNoActiveDuplicateCertificate(normalized);
 
-  const id = randomId("cert");
+  const id = await generateCertificateId();
   const contentHash = calculateCertificateContentHash({
     certificateId: id,
     studentName: normalized.studentName,
@@ -875,11 +885,11 @@ export async function revokeCertificate(certificateId: string, reason: string, a
   }
 
   const cleanReason = reason.trim();
-  if (!cleanReason) throw new Error("El motivo de revocacion es obligatorio.");
+  if (!cleanReason) throw new Error("El motivo de revocación es obligatorio.");
 
   const certificate = await prisma.certificate.findUnique({ where: { id: certificateId } });
   if (!certificate || certificate.deletedAt) throw new Error("Certificado no encontrado.");
-  if (certificate.status === "PENDING_SIGNATURE") throw new Error("Un certificado pendiente no requiere revocacion; puede eliminarse directamente.");
+  if (certificate.status === "PENDING_SIGNATURE") throw new Error("Un certificado pendiente no requiere revocación; puede eliminarse directamente.");
   if (certificate.status === "REJECTED") throw new Error("Un certificado rechazado no puede revocarse porque nunca fue firmado.");
   if (!certificate.signature) throw new Error("Solo se pueden revocar certificados firmados.");
 

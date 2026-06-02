@@ -1,4 +1,5 @@
-import { Ban, Download, ExternalLink, PenLine, Plus, Trash2 } from "lucide-react";
+import type { Prisma } from "@prisma/client";
+import { Ban, Download, ExternalLink, Eye, PenLine, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import {
   deleteCertificateAction,
@@ -42,6 +43,75 @@ function parseSignErrors(value: string | undefined): Array<{ certificateId: stri
   }
 }
 
+function normalizeSearch(value: string | undefined): string {
+  return String(value ?? "").trim();
+}
+
+function searchKey(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function parsePositiveInteger(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function normalizePerPage(value: string | undefined): number {
+  const allowed = [5, 10, 20, 50];
+  const parsed = parsePositiveInteger(value, 10);
+  return allowed.includes(parsed) ? parsed : 10;
+}
+
+function certificateSearchWhere(query: string, includeSensitiveFields: boolean): Prisma.CertificateWhereInput {
+  const cleanQuery = normalizeSearch(query);
+  if (!cleanQuery) return {};
+
+  const key = searchKey(cleanQuery);
+  const now = new Date();
+  const or: Prisma.CertificateWhereInput[] = [
+    { id: { contains: cleanQuery } },
+    { studentName: { contains: cleanQuery } },
+    { firstName: { contains: cleanQuery } },
+    { lastName: { contains: cleanQuery } },
+    { course: { contains: cleanQuery } },
+    { result: { contains: cleanQuery.toUpperCase().replace(/\s+/g, "_") } },
+  ];
+
+  if (includeSensitiveFields) {
+    or.push({ curp: { contains: cleanQuery.toUpperCase() } }, { email: { contains: cleanQuery.toLowerCase() } });
+  }
+
+  if (key.includes("pendiente") || key.includes("firma")) or.push({ status: "PENDING_SIGNATURE" });
+  if (key.includes("rechaz")) or.push({ status: "REJECTED" }, { rejectedAt: { not: null } });
+  if (key.includes("revoc")) or.push({ status: "REVOKED" }, { revokedAt: { not: null } });
+  if (key.includes("vencid") || key.includes("expir")) or.push({ status: "SIGNED", expiresAt: { lt: now } });
+  if (key.includes("vigente") || key.includes("valido") || key.includes("válido") || key === "firmado") {
+    or.push({
+      status: "SIGNED",
+      revokedAt: null,
+      rejectedAt: null,
+      OR: [{ expiresAt: null }, { expiresAt: { gte: now } }],
+    });
+  }
+  if (key.includes("no acredit")) or.push({ result: "NO_ACREDITADO" });
+  if (key.includes("acredit") && !key.includes("no acredit")) or.push({ result: "ACREDITADO" });
+  if (key.includes("pendiente")) or.push({ result: "PENDIENTE" });
+
+  return { OR: or };
+}
+
+function pageHref(params: { q: string; page: number; perPage: number }): string {
+  const query = new URLSearchParams();
+  if (params.q) query.set("q", params.q);
+  query.set("page", String(params.page));
+  query.set("perPage", String(params.perPage));
+  return `/dashboard/certificates?${query.toString()}`;
+}
+
 export default async function CertificatesPage({
   searchParams,
 }: {
@@ -56,20 +126,42 @@ export default async function CertificatesPage({
     rejected?: string;
     deleted?: string;
     duplicate?: string;
+    q?: string;
+    page?: string;
+    perPage?: string;
   }>;
 }) {
   const user = await requirePagePermission("VIEW_CERTIFICATES");
   const params = await searchParams;
   const today = new Date().toISOString().slice(0, 10);
   const signErrors = parseSignErrors(params.signErrors);
-  const certificates = await prisma.certificate.findMany({
-    where: { deletedAt: null },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+  const q = normalizeSearch(params.q);
+  const perPage = normalizePerPage(params.perPage);
+  const requestedPage = parsePositiveInteger(params.page, 1);
+  const where: Prisma.CertificateWhereInput = {
+    deletedAt: null,
+    ...certificateSearchWhere(q, user.role !== "LECTOR"),
+  };
+  const totalCertificates = await prisma.certificate.count({ where });
+  const totalPages = Math.max(1, Math.ceil(totalCertificates / perPage));
+  const currentPage = Math.min(requestedPage, totalPages);
+  const skip = (currentPage - 1) * perPage;
+  const [certificates, pendingCertificates] = await Promise.all([
+    prisma.certificate.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: perPage,
+    }),
+    prisma.certificate.findMany({
+      where: { deletedAt: null, status: "PENDING_SIGNATURE" },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }),
+  ]);
   const userIds = [
     ...new Set(
-      certificates.flatMap((certificate) => [
+      [...certificates, ...pendingCertificates].flatMap((certificate) => [
         certificate.createdByUserId ?? certificate.issuedByUserId,
         certificate.signedByUserId,
         certificate.revokedByUserId,
@@ -82,7 +174,6 @@ export default async function CertificatesPage({
     select: { id: true, name: true },
   });
   const usersById = new Map(users.map((entry) => [entry.id, entry.name]));
-  const pendingCertificates = certificates.filter((certificate) => certificateStatus(certificate) === "PENDING_SIGNATURE");
   const canIssue = can(user.role, "ISSUE_CERTIFICATE");
   const canSign = can(user.role, "SIGN_CERTIFICATE");
   const canReject = can(user.role, "REJECT_CERTIFICATE");
@@ -90,15 +181,17 @@ export default async function CertificatesPage({
   const canDelete = can(user.role, "DELETE_CERTIFICATE");
   const issueButtonText = user.role === "ADMIN" ? "Emitir y firmar" : "Crear pendiente";
   const batchButtonText = user.role === "ADMIN" ? "Emitir y firmar lote" : "Crear lote pendiente";
+  const firstVisible = totalCertificates === 0 ? 0 : skip + 1;
+  const lastVisible = Math.min(skip + certificates.length, totalCertificates);
 
   return (
     <>
       <header className="page-header">
         <div>
           <p className="eyebrow">Certificados digitales</p>
-          <h1 className="page-title">Emision, firma y consulta</h1>
+          <h1 className="page-title">Emisión, firma y consulta</h1>
           <p className="page-description">
-            ADMIN crea certificados ya firmados o firma pendientes. STAFF crea certificados que quedan pendientes de firma institucional.
+            Emite, firma y consulta certificados digitales desde un solo lugar.
           </p>
         </div>
       </header>
@@ -132,7 +225,7 @@ export default async function CertificatesPage({
       {canIssue ? (
         <section className="grid grid-2" style={{ marginBottom: 18 }}>
           <div className="card">
-            <h2 className="section-title">Emision individual</h2>
+            <h2 className="section-title">Emisión individual</h2>
             <form action={issueCertificateAction} className="form-grid">
               <div className="grid grid-2">
                 <div className="field">
@@ -156,7 +249,7 @@ export default async function CertificatesPage({
               </div>
               <div className="grid grid-2">
                 <div className="field">
-                  <label htmlFor="email">Correo electronico</label>
+                  <label htmlFor="email">Correo electrónico</label>
                   <input id="email" name="email" type="email" required />
                 </div>
                 <div className="field">
@@ -170,13 +263,13 @@ export default async function CertificatesPage({
                   <input id="courseStartDate" name="courseStartDate" type="date" required />
                 </div>
                 <div className="field">
-                  <label htmlFor="courseEndDate">Fecha de termino</label>
+                  <label htmlFor="courseEndDate">Fecha de término</label>
                   <input id="courseEndDate" name="courseEndDate" type="date" required />
                 </div>
               </div>
               <div className="grid grid-2">
                 <div className="field">
-                  <label htmlFor="grade">Calificacion</label>
+                  <label htmlFor="grade">Calificación</label>
                   <input id="grade" name="grade" type="number" min="0" max="100" step="0.01" inputMode="decimal" required />
                 </div>
                 <div className="field">
@@ -189,7 +282,7 @@ export default async function CertificatesPage({
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="issueDate">Fecha de emision</label>
+                <label htmlFor="issueDate">Fecha de emisión</label>
                 <input id="issueDate" name="issueDate" type="date" required defaultValue={today} />
               </div>
               <div className="field">
@@ -197,14 +290,14 @@ export default async function CertificatesPage({
                 <textarea id="observations" name="observations" />
               </div>
               <p className="page-description" style={{ margin: 0 }}>
-                El servidor bloquea duplicados vigentes o pendientes por CURP y curso; si falta CURP usa nombre, apellidos y fecha de nacimiento.
+                Se bloquean duplicados vigentes o pendientes para la misma persona y el mismo curso.
               </p>
               <button className="button" type="submit"><Plus size={17} /> {issueButtonText}</button>
             </form>
           </div>
 
           <div className="card">
-            <h2 className="section-title">Emision en lote</h2>
+            <h2 className="section-title">Emisión en lote</h2>
             <BatchCertificateForm action={issueBatchCertificatesAction} submitLabel={batchButtonText} />
           </div>
         </section>
@@ -227,6 +320,42 @@ export default async function CertificatesPage({
 
       <section className="card">
         <h2 className="section-title">Certificados registrados</h2>
+        <form action="/dashboard/certificates" className="certificate-toolbar">
+          <input type="hidden" name="page" value="1" />
+          <input type="hidden" name="perPage" value={perPage} />
+          <div className="field certificate-search">
+            <label htmlFor="certificateSearch">Buscar</label>
+            <div className="input-with-icon">
+              <Search size={16} />
+              <input
+                id="certificateSearch"
+                name="q"
+                defaultValue={q}
+                placeholder="Buscar por folio, persona, curso, estado o resultado..."
+              />
+            </div>
+          </div>
+          <button className="secondary-button" type="submit"><Search size={17} /> Buscar</button>
+          {q ? <Link className="outline-button" href="/dashboard/certificates">Limpiar</Link> : null}
+        </form>
+        <div className="pagination-row">
+          <p className="page-description" style={{ margin: 0 }}>
+            Mostrando {firstVisible}-{lastVisible} de {totalCertificates} certificados
+          </p>
+          <form action="/dashboard/certificates" className="button-row">
+            <input type="hidden" name="q" value={q} />
+            <input type="hidden" name="page" value="1" />
+            <label htmlFor="perPage" className="pagination-label">Ver:</label>
+            <select id="perPage" name="perPage" defaultValue={String(perPage)}>
+              <option value="5">5</option>
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+            <span className="page-description" style={{ margin: 0 }}>por página</span>
+            <button className="outline-button" type="submit">Aplicar</button>
+          </form>
+        </div>
         <div className="table-wrap">
           <table className="data-table">
             <thead>
@@ -234,7 +363,7 @@ export default async function CertificatesPage({
                 <th>ID</th>
                 <th>Persona</th>
                 <th>Curso</th>
-                <th>Resultado / calificacion</th>
+                <th>Resultado / calificación</th>
                 <th>Estado</th>
                 <th>Fechas</th>
                 <th>Datos internos</th>
@@ -244,6 +373,13 @@ export default async function CertificatesPage({
               </tr>
             </thead>
             <tbody>
+              {certificates.length === 0 ? (
+                <tr>
+                  <td colSpan={10}>
+                    <p className="page-description" style={{ margin: 0 }}>No hay certificados que coincidan con la búsqueda.</p>
+                  </td>
+                </tr>
+              ) : null}
               {certificates.map((certificate) => {
                 const status = certificateStatus(certificate);
                 const canDownloadPdf = status === "VALID" || status === "EXPIRED";
@@ -257,7 +393,7 @@ export default async function CertificatesPage({
                     <td>{resultLabel(certificate.result)}<br /><strong>{formatGrade(certificate.grade)}</strong></td>
                     <td><StatusPill value={status}>{certificateStatusLabel(status)}</StatusPill></td>
                     <td>
-                      <strong>Emision:</strong> {formatDate(certificate.issueDate)}
+                      <strong>Emisión:</strong> {formatDate(certificate.issueDate)}
                       <br />
                       <strong>Curso:</strong> {certificate.courseStartDate ? formatDate(certificate.courseStartDate) : "-"} - {certificate.courseEndDate ? formatDate(certificate.courseEndDate) : "-"}
                       <br />
@@ -296,7 +432,21 @@ export default async function CertificatesPage({
                     <td className="hash">{truncateMiddle(certificate.contentHash)}</td>
                     <td>
                       <div className="button-row">
-                        {canDownloadPdf ? <Link className="button" href={`/api/certificates/${certificate.id}/pdf?disposition=attachment`}><Download size={15} /> PDF</Link> : null}
+                        {canDownloadPdf ? (
+                          <>
+                            <Link
+                              className="secondary-button"
+                              href={`/api/certificates/${certificate.id}/pdf?disposition=inline`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <Eye size={15} /> Ver PDF
+                            </Link>
+                            <Link className="button" href={`/api/certificates/${certificate.id}/pdf?disposition=attachment`}>
+                              <Download size={15} /> Descargar PDF
+                            </Link>
+                          </>
+                        ) : null}
                         <Link className="secondary-button" href={`/verify/${certificate.id}`}><ExternalLink size={15} /> Verificar</Link>
                         {canSign && status === "PENDING_SIGNATURE" ? (
                           <form action={signCertificatesAction}>
@@ -312,7 +462,7 @@ export default async function CertificatesPage({
                           <form action={revokeCertificateAction} className="form-grid" style={{ marginTop: 10 }}>
                             <input type="hidden" name="certificateId" value={certificate.id} />
                             <div className="field">
-                              <label htmlFor={`reason-${certificate.id}`}>Motivo de revocacion</label>
+                              <label htmlFor={`reason-${certificate.id}`}>Motivo de revocación</label>
                               <input id={`reason-${certificate.id}`} name="revocationReason" required />
                             </div>
                             <button className="danger-button" type="submit"><Ban size={15} /> Revocar certificado</button>
@@ -326,7 +476,13 @@ export default async function CertificatesPage({
                           <form action={deleteCertificateAction} className="form-grid" style={{ marginTop: 10 }}>
                             <input type="hidden" name="certificateId" value={certificate.id} />
                             <label className="button-row" style={{ justifyContent: "flex-start" }}>
-                              <input type="checkbox" name="confirmDelete" required /> Confirmo eliminarlo de listados activos.
+                              <input type="checkbox" name="confirmDelete" required /> Confirmo que el certificado está en un estado eliminable.
+                            </label>
+                            <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c", marginBottom: 0 }}>
+                              Esta acción no debe realizarse a menos que estés seguro. El certificado dejará de estar disponible en los listados normales y la acción quedará registrada en auditoría.
+                            </div>
+                            <label className="button-row" style={{ justifyContent: "flex-start" }}>
+                              <input type="checkbox" name="finalConfirmDelete" required /> Confirmo eliminar este certificado.
                             </label>
                             <button className="danger-button" type="submit"><Trash2 size={15} /> Eliminar certificado</button>
                           </form>
@@ -338,6 +494,19 @@ export default async function CertificatesPage({
               })}
             </tbody>
           </table>
+        </div>
+        <div className="pagination-row" style={{ marginTop: 14 }}>
+          {currentPage > 1 ? (
+            <Link className="outline-button" href={pageHref({ q, page: currentPage - 1, perPage })}>Anterior</Link>
+          ) : (
+            <span className="outline-button disabled-link">Anterior</span>
+          )}
+          <span className="selection-count">Página {currentPage} de {totalPages}</span>
+          {currentPage < totalPages ? (
+            <Link className="outline-button" href={pageHref({ q, page: currentPage + 1, perPage })}>Siguiente</Link>
+          ) : (
+            <span className="outline-button disabled-link">Siguiente</span>
+          )}
         </div>
       </section>
     </>

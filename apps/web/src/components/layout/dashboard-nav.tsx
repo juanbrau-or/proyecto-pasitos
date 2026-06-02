@@ -9,8 +9,8 @@ const icons: Record<string, React.ReactNode> = {
   Resumen: <Gauge size={18} />,
   Certificados: <Stamp size={18} />,
   "Expedientes seguros": <FileArchive size={18} />,
-  Analitica: <BarChart3 size={18} />,
-  Auditoria: <ScrollText size={18} />,
+  Analítica: <BarChart3 size={18} />,
+  Auditoría: <ScrollText size={18} />,
   Usuarios: <Users size={18} />,
 };
 
@@ -25,7 +25,7 @@ export function DashboardNav({ role }: { role: Role }) {
   const verifyActive = pathname === "/verify" || pathname.startsWith("/verify/");
 
   return (
-    <nav className="nav-list" aria-label="Navegacion principal">
+    <nav className="nav-list" aria-label="Navegación principal">
       {visibleItems.map((item) => (
         <Link
           aria-current={isActivePath(pathname, item.href) ? "page" : undefined}
@@ -43,7 +43,7 @@ export function DashboardNav({ role }: { role: Role }) {
         href="/verify"
       >
         <ShieldCheck size={18} />
-        <span>Verificacion publica</span>
+        <span>Verificación pública</span>
       </Link>
     </nav>
   );

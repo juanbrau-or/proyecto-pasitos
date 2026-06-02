@@ -38,7 +38,7 @@ export function PendingCertificatesPanel({
   }
 
   function confirmRejection(event: FormEvent<HTMLFormElement>) {
-    if (!window.confirm("Confirmar rechazo del certificado pendiente.")) {
+    if (!window.confirm("¿Confirmas rechazar este certificado pendiente?")) {
       event.preventDefault();
     }
   }
@@ -48,7 +48,7 @@ export function PendingCertificatesPanel({
       <div className="page-header" style={{ marginBottom: 12 }}>
         <div>
           <h2 className="section-title">Pendientes de firma institucional</h2>
-          <p className="page-description">Selecciona certificados creados por STAFF, firmalos en lote o rechazalos con motivo.</p>
+          <p className="page-description">Selecciona certificados para firmarlos en lote o rechazarlos con motivo.</p>
         </div>
       </div>
 
@@ -67,10 +67,10 @@ export function PendingCertificatesPanel({
         <table className="data-table">
           <thead>
             <tr>
-              <th>Seleccion</th>
+              <th>Selección</th>
               <th>Persona</th>
               <th>Curso</th>
-              <th>Calificacion</th>
+              <th>Calificación</th>
               <th>Creado por</th>
               <th>Fecha</th>
               <th>Acciones</th>

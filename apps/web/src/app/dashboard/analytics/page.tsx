@@ -1,45 +1,50 @@
 import { BarChart3 } from "lucide-react";
-import Link from "next/link";
-import { CertificateTimeChart, DonutChart, SimpleBarChart } from "@/components/analytics/analytics-charts";
+import { CertificateTimeChart, CourseResultChart, DonutChart, SimpleBarChart } from "@/components/analytics/analytics-charts";
 import { recordAudit } from "@/lib/audit";
 import { requirePagePermission } from "@/lib/auth";
-import { getAnalyticsData, normalizePeriod, periodOptions } from "@/lib/analytics";
+import { getAnalyticsData, normalizeFlexiblePeriod, periodLabel, periodUnitOptions } from "@/lib/analytics";
 
 export default async function AnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string }>;
+  searchParams: Promise<{ amount?: string; unit?: string; period?: string }>;
 }) {
   const user = await requirePagePermission("VIEW_ANALYTICS");
   const params = await searchParams;
-  const period = normalizePeriod(params.period);
+  const period = normalizeFlexiblePeriod(params);
   const analytics = await getAnalyticsData(period);
-  await recordAudit({ actor: user, action: "ANALYTICS_READ", resourceType: "analytics", status: "SUCCESS", detail: `period=${period}` });
+  await recordAudit({ actor: user, action: "ANALYTICS_READ", resourceType: "analytics", status: "SUCCESS", detail: periodLabel(period) });
 
   return (
     <>
       <header className="page-header">
         <div>
-          <p className="eyebrow">Analitica agregada</p>
+          <p className="eyebrow">Analítica agregada</p>
           <h1 className="page-title">Indicadores operativos</h1>
-          <p className="page-description">Metricas y graficas agregadas por periodo, sin exponer CURP, fecha de nacimiento, correo ni expediente.</p>
+          <p className="page-description">Métricas y gráficas agregadas por periodo.</p>
         </div>
         <BarChart3 color="var(--blue)" size={42} />
       </header>
 
       <section className="card" style={{ marginBottom: 18 }}>
         <h2 className="section-title">Periodo</h2>
-        <div className="period-tabs">
-          {periodOptions.map((option) => (
-            <Link
-              key={option.value}
-              className={period === option.value ? "active" : ""}
-              href={`/dashboard/analytics?period=${option.value}`}
-            >
-              {option.label}
-            </Link>
-          ))}
-        </div>
+        <form action="/dashboard/analytics" className="period-filter">
+          <span className="period-prefix">Últimos</span>
+          <div className="field compact-field">
+            <label htmlFor="amount">Cantidad</label>
+            <input id="amount" name="amount" type="number" min="1" step="1" defaultValue={period.amount} required />
+          </div>
+          <div className="field compact-field">
+            <label htmlFor="unit">Unidad</label>
+            <select id="unit" name="unit" defaultValue={period.unit}>
+              {periodUnitOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </div>
+          <button className="button" type="submit">Aplicar</button>
+          <span className="selection-count">{periodLabel(period)}</span>
+        </form>
       </section>
 
       <section className="grid grid-3">
@@ -58,6 +63,22 @@ export default async function AnalyticsPage({
         <div className="card chart-card">
           <h2 className="section-title">Certificados por curso</h2>
           <SimpleBarChart data={analytics.courseRows} />
+        </div>
+        <div className="card chart-card">
+          <h2 className="section-title">Cursos con más certificados</h2>
+          <ol className="ranking-list">
+            {analytics.courseRankingRows.map((row) => (
+              <li key={row.name}>
+                <span>{row.name}</span>
+                <strong>{row.value} certificados</strong>
+              </li>
+            ))}
+          </ol>
+          {analytics.courseRankingRows.length === 0 ? <p className="page-description">Sin datos para el periodo seleccionado.</p> : null}
+        </div>
+        <div className="card chart-card wide">
+          <h2 className="section-title">Resultado por curso</h2>
+          <CourseResultChart data={analytics.courseResultRows} />
         </div>
         <div className="card chart-card wide">
           <h2 className="section-title">Certificados en el tiempo</h2>

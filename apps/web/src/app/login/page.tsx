@@ -27,10 +27,10 @@ export default async function LoginPage({
         </div>
 
         <p className="eyebrow">Plataforma administrativa</p>
-        <h1 className="page-title">Iniciar sesion</h1>
+        <h1 className="page-title">Iniciar sesión</h1>
         <p className="page-description">Usa una cuenta interna para operar certificados y expedientes seguros.</p>
 
-        {params.error ? <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c" }}>Credenciales invalidas o usuario inactivo.</div> : null}
+        {params.error ? <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c" }}>Credenciales inválidas o usuario inactivo.</div> : null}
 
         <form action={loginAction} className="form-grid" style={{ marginTop: 22 }}>
           <input type="hidden" name="next" value={params.next ?? "/dashboard"} />
@@ -39,7 +39,7 @@ export default async function LoginPage({
             <input id="email" name="email" type="email" autoComplete="email" required placeholder="admin1@pasitos.local" />
           </div>
           <div className="field">
-            <label htmlFor="password">Contrasena</label>
+            <label htmlFor="password">Contraseña</label>
             <input id="password" name="password" type="password" autoComplete="current-password" required placeholder="pasitos-admin-1" />
           </div>
           <button className="button" type="submit">Entrar</button>

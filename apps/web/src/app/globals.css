@@ -251,6 +251,47 @@ select {
   background: var(--blue);
 }
 
+.period-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.period-prefix {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.compact-field {
+  width: 150px;
+}
+
+.ranking-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.ranking-list li {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ranking-list span,
+.ranking-list strong {
+  display: block;
+}
+
+.ranking-list strong {
+  margin-top: 4px;
+  color: var(--blue);
+}
+
 .empty-chart {
   min-height: 220px;
   display: grid;
@@ -321,6 +362,25 @@ select {
   padding: 9px 10px;
 }
 
+.certificate-toolbar,
+.pagination-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.certificate-search {
+  flex: 1 1 340px;
+}
+
+.pagination-label {
+  font-weight: 800;
+  color: var(--muted);
+}
+
 .button,
 .secondary-button,
 .danger-button,
@@ -363,7 +423,8 @@ select {
 .button:disabled,
 .secondary-button:disabled,
 .danger-button:disabled,
-.outline-button:disabled {
+.outline-button:disabled,
+.disabled-link {
   opacity: 0.55;
   cursor: not-allowed;
   box-shadow: none;
@@ -423,6 +484,10 @@ select {
 
 .compact-preview .data-table {
   min-width: 360px;
+}
+
+.role-update-form {
+  min-width: 210px;
 }
 
 .error-list {

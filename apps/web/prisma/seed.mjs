@@ -9,6 +9,21 @@ function randomId(prefix) {
   return `${prefix}_${randomBytes(8).toString("hex")}`;
 }
 
+const certificateIdAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function certificateIdCandidate() {
+  return Array.from(randomBytes(16), (byte) => certificateIdAlphabet[byte & 31]).join("");
+}
+
+async function generateCertificateId() {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const id = certificateIdCandidate();
+    const existing = await prisma.certificate.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return id;
+  }
+  throw new Error("No fue posible generar un folio único de certificado.");
+}
+
 function sortObject(value) {
   if (Array.isArray(value)) return value.map(sortObject);
   if (value !== null && typeof value === "object") {
@@ -99,6 +114,7 @@ function signingServiceConfig() {
 }
 
 async function signPayload(payload) {
+  if (signPayload.unavailable) return null;
   const { serviceUrl, token } = signingServiceConfig();
   try {
     const response = await fetch(`${serviceUrl}/sign`, {
@@ -115,9 +131,11 @@ async function signPayload(payload) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown error";
     console.warn(`Signing service unavailable (${message}); demo certificate will remain pending.`);
+    signPayload.unavailable = true;
   }
   return null;
 }
+signPayload.unavailable = false;
 
 async function verifyPayloadSignature(payload, signature) {
   const { serviceUrl, token } = signingServiceConfig();
@@ -172,13 +190,14 @@ function encryptBuffer(buffer) {
 }
 
 async function createCertificate(input) {
+  const id = input.id ?? await generateCertificateId();
   const grade = normalizeGrade(input.grade);
   const expiresAt = input.expiresAt ?? input.courseEndDate;
-  const content = certificateContent({ ...input, grade, expiresAt });
+  const content = certificateContent({ ...input, id, grade, expiresAt });
   const contentHash = sha256Hex(canonicalJson(content));
   const shouldSign = input.signed !== false && !input.rejected;
   const signedAt = shouldSign ? new Date() : null;
-  const canonicalPayload = signedAt ? certificateCanonicalPayload({ ...input, grade, expiresAt, signedAt }) : null;
+  const canonicalPayload = signedAt ? certificateCanonicalPayload({ ...input, id, grade, expiresAt, signedAt }) : null;
   const canonicalPayloadHash = canonicalPayload ? sha256Hex(canonicalPayload) : null;
   const signedPayload = canonicalPayload ? await signCertificatePayload(canonicalPayload) : null;
   const hasSignature = Boolean(signedPayload);
@@ -186,7 +205,7 @@ async function createCertificate(input) {
 
   return prisma.certificate.create({
     data: {
-      id: input.id,
+      id,
       studentName: fullName(input.firstName, input.lastName),
       firstName: input.firstName,
       lastName: input.lastName,
@@ -211,14 +230,15 @@ async function createCertificate(input) {
       issuedByUserId: input.actorId,
       createdByUserId: input.actorId,
       status,
-      pdfStorageKey: `certificates/pasitos-certificado-${input.id}.pdf`,
-      qrCodeUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/verify/${input.id}`,
+      pdfStorageKey: `certificates/pasitos-certificado-${id}.pdf`,
+      qrCodeUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/verify/${id}`,
       revokedAt: status === "REVOKED" ? dateFromToday(-1) : null,
       revokedByUserId: status === "REVOKED" ? input.signerId : null,
       revocationReason: status === "REVOKED" ? "Revocado en datos demo para probar el flujo publico." : null,
       rejectedAt: input.rejected ? dateFromToday(-1) : null,
       rejectedByUserId: input.rejected ? input.signerId : null,
       rejectionReason: input.rejected ? "Rechazado en datos demo para probar el flujo publico." : null,
+      createdAt: input.createdAt ?? input.issueDate,
     },
   });
 }
@@ -297,8 +317,7 @@ async function main() {
     result: "ACREDITADO",
   };
 
-  await createCertificate({
-    id: "cert_demo_vigente_ana",
+  const certAna = await createCertificate({
     firstName: "Ana Maria",
     lastName: "Lopez Hernandez",
     birthDate: fixedDate("2001-05-18"),
@@ -310,8 +329,7 @@ async function main() {
     signerId: admin.id,
     ...certificateBase,
   });
-  await createCertificate({
-    id: "cert_demo_vencido_carlos",
+  const certCarlos = await createCertificate({
     firstName: "Carlos",
     lastName: "Ramirez Cruz",
     birthDate: fixedDate("1990-01-01"),
@@ -327,7 +345,6 @@ async function main() {
     signerId: admin2.id,
   });
   await createCertificate({
-    id: "cert_demo_sin_vencimiento_maria",
     firstName: "Maria",
     lastName: "Torres Morales",
     birthDate: fixedDate("1995-02-10"),
@@ -344,7 +361,6 @@ async function main() {
     signerId: admin3.id,
   });
   await createCertificate({
-    id: "cert_demo_pendiente_lucia",
     firstName: "Lucia",
     lastName: "Herrera Diaz",
     birthDate: fixedDate("2002-07-22"),
@@ -360,8 +376,7 @@ async function main() {
     signerId: admin.id,
     signed: false,
   });
-  await createCertificate({
-    id: "cert_demo_revocado_jorge",
+  const certJorge = await createCertificate({
     firstName: "Jorge",
     lastName: "Medina Salas",
     birthDate: fixedDate("1988-03-09"),
@@ -377,8 +392,7 @@ async function main() {
     signerId: admin2.id,
     revoked: true,
   });
-  await createCertificate({
-    id: "cert_demo_rechazado_pedro",
+  const certPedro = await createCertificate({
     firstName: "Pedro",
     lastName: "Santos Reyes",
     birthDate: fixedDate("1999-11-12"),
@@ -396,11 +410,63 @@ async function main() {
     rejected: true,
   });
 
+  const extraCertificateInputs = [
+    ["Sofia", "Martinez Flores", "Puericultura", 98, "ACREDITADO", -2, staff.id, admin.id],
+    ["María Fernanda Alejandra de los Ángeles", "Hernández Rodríguez", "Programa Integral de Capacitación Especializada en Puericultura y Cuidado Infantil Comunitario", 96.5, "ACREDITADO", -6, staff.id, admin2.id],
+    ["Valeria", "Nava Ortiz", "Primeros auxilios comunitarios", 89, "ACREDITADO", -14, staff2.id, admin.id],
+    ["Daniel", "Cortes Mejia", "Cuidado infantil comunitario", 83, "ACREDITADO", -21, staff3.id, admin3.id],
+    ["Renata", "Silva Ponce", "Acompañamiento familiar", 78, "NO_ACREDITADO", -28, staff.id, admin.id],
+    ["Mateo", "Garcia Luna", "Taller de salud preventiva", 92, "ACREDITADO", -42, staff2.id, admin2.id],
+    ["Andrea", "Mendoza Ruiz", "Puericultura", 87, "ACREDITADO", -58, staff3.id, admin.id],
+    ["Diego", "Aguilar Soto", "Primeros auxilios comunitarios", 75, "NO_ACREDITADO", -73, staff.id, admin3.id],
+    ["Camila", "Vega Mora", "Cuidado infantil comunitario", 94, "ACREDITADO", -95, staff2.id, admin.id],
+    ["Luis", "Rivera Castro", "Acompañamiento familiar", 81, "ACREDITADO", -120, staff3.id, admin2.id],
+    ["Isabella", "Campos Diaz", "Puericultura", 99, "ACREDITADO", -150, staff.id, admin.id],
+    ["Emiliano", "Reyes Salas", "Taller de salud preventiva", 68, "NO_ACREDITADO", -185, staff2.id, admin3.id],
+    ["Regina", "Moreno Arias", "Primeros auxilios comunitarios", 90, "ACREDITADO", -220, staff3.id, admin.id],
+    ["Joaquin", "Ortega Prieto", "Cuidado infantil comunitario", 84, "ACREDITADO", -260, staff.id, admin2.id],
+    ["Ximena", "Rojas Beltran", "Acompañamiento familiar", 91, "PENDIENTE", -300, staff2.id, admin.id, false],
+    ["Sebastian", "Fuentes Leon", "Puericultura", 86, "ACREDITADO", -335, staff3.id, admin3.id],
+    ["Paula", "Navarro Cruz", "Primeros auxilios comunitarios", 97, "ACREDITADO", -370, staff.id, admin.id],
+    ["Gael", "Serrano Ibarra", "Cuidado infantil comunitario", 74, "NO_ACREDITADO", -410, staff2.id, admin2.id],
+    ["Abril", "Palacios Vega", "Taller de salud preventiva", 88, "ACREDITADO", -455, staff3.id, admin.id],
+    ["Nicolas", "Paredes Solis", "Acompañamiento familiar", 93, "ACREDITADO", -520, staff.id, admin3.id],
+    ["Elena", "Carrillo Montes", "Puericultura", 82, "PENDIENTE", -9, staff2.id, admin.id, false],
+    ["Hector", "Bautista Rios", "Primeros auxilios comunitarios", 79, "PENDIENTE", -33, staff3.id, admin2.id, false],
+    ["Jimena", "Valdes Perez", "Cuidado infantil comunitario", 95, "ACREDITADO", -66, staff.id, admin.id],
+    ["Omar", "Escobar Nieto", "Taller de salud preventiva", 70, "NO_ACREDITADO", -390, staff2.id, admin2.id],
+  ];
+
+  const extraCertificates = [];
+  for (const [index, entry] of extraCertificateInputs.entries()) {
+    const [firstName, lastName, course, grade, result, dayOffset, actorId, signerId, signed = true] = entry;
+    const courseStartOffset = Number(dayOffset) - 25;
+    const courseEndOffset = Number(dayOffset) + 95;
+    extraCertificates.push(
+      await createCertificate({
+        firstName,
+        lastName,
+        birthDate: fixedDate(`199${index % 10}-0${(index % 8) + 1}-1${index % 9}`),
+        curp: `DEMO${String(index).padStart(6, "0")}MJCMXA${String(index).padStart(2, "0").slice(-2)}`,
+        email: `demo.cert.${index + 1}@example.com`,
+        course,
+        grade,
+        courseStartDate: dateFromToday(courseStartOffset),
+        courseEndDate: dateFromToday(courseEndOffset),
+        issueDate: dateFromToday(Number(dayOffset)),
+        result,
+        actorId,
+        signerId,
+        signed,
+      }),
+    );
+  }
+
   const rootFolder = await prisma.secureFolder.create({
     data: {
       id: "folder_general",
       name: "Inicio",
-      description: "Carpeta raiz para expedientes cifrados.",
+      description: "Carpeta raíz para expedientes cifrados.",
       createdByUserId: admin.id,
     },
   });
@@ -445,6 +511,22 @@ async function main() {
       createdByUserId: staff.id,
     },
   });
+  const receipts = await prisma.secureFolder.create({
+    data: {
+      id: "folder_comprobantes",
+      name: "Comprobantes",
+      parentId: courseFolder.id,
+      createdByUserId: staff2.id,
+    },
+  });
+  const followUp = await prisma.secureFolder.create({
+    data: {
+      id: "folder_seguimiento",
+      name: "Seguimiento familiar",
+      parentId: beneficiaries.id,
+      createdByUserId: admin2.id,
+    },
+  });
 
   await createEncryptedFile({
     id: "file_demo_text",
@@ -460,12 +542,35 @@ async function main() {
     id: "file_demo_family_note",
     folderId: evaluations.id,
     subjectName: "Ana Maria Lopez Hernandez",
-    description: "Evaluacion final demo.",
+    description: "Evaluación final demo.",
     originalName: "evaluacion-final-demo.txt",
     mimeType: "text/plain",
-    text: "Evaluacion final demo para probar carpetas anidadas y metadatos.\n",
+    text: "Evaluación final demo para probar carpetas anidadas y metadatos.\n",
     createdByUserId: admin.id,
   });
+  const extraFiles = [
+    [personalDocs.id, "Carlos Ramirez Cruz", "Comprobante de identidad.", "identificacion-carlos.txt", "text/plain", "Identificación demo de Carlos.\n"],
+    [personalDocs.id, "Maria Torres Morales", "Formato de inscripción.", "inscripcion-maria.txt", "text/plain", "Inscripción demo con datos mínimos.\n"],
+    [evaluations.id, "Sofia Martinez Flores", "Evaluación de puericultura.", "evaluacion-sofia.txt", "text/plain", "Resultado destacado en actividades prácticas.\n"],
+    [evaluations.id, "Daniel Cortes Mejia", "Registro de asistencia.", "asistencia-daniel.txt", "text/plain", "Asistencia completa al programa.\n"],
+    [receipts.id, "Valeria Nava Ortiz", "Comprobante de pago demo.", "comprobante-valeria.txt", "text/plain", "Comprobante demo sin valor fiscal.\n"],
+    [receipts.id, "Mateo Garcia Luna", "Comprobante administrativo.", "comprobante-mateo.txt", "text/plain", "Comprobante demo para explorador de archivos.\n"],
+    [followUp.id, "Renata Silva Ponce", "Nota de seguimiento.", "seguimiento-renata.txt", "text/plain", "Nota de seguimiento familiar demo.\n"],
+    [followUp.id, "Luis Rivera Castro", "Entrevista inicial.", "entrevista-luis.txt", "text/plain", "Entrevista inicial de acompañamiento.\n"],
+  ];
+  for (const [index, entry] of extraFiles.entries()) {
+    const [folderId, subjectName, description, originalName, mimeType, text] = entry;
+    await createEncryptedFile({
+      id: `file_demo_extra_${index + 1}`,
+      folderId,
+      subjectName,
+      description,
+      originalName,
+      mimeType,
+      text,
+      createdByUserId: index % 2 === 0 ? staff.id : admin.id,
+    });
+  }
 
   await prisma.auditLog.createMany({
     data: [
@@ -511,7 +616,7 @@ async function main() {
         userRole: admin2.role,
         action: "CERTIFICATE_SIGN",
         resourceType: "certificate",
-        resourceId: "cert_demo_vencido_carlos",
+        resourceId: certCarlos.id,
         status: "SUCCESS",
         detail: "Demo certificate signed by second admin",
       },
@@ -558,7 +663,7 @@ async function main() {
         userRole: admin.role,
         action: "REJECT_CERTIFICATE",
         resourceType: "certificate",
-        resourceId: "cert_demo_rechazado_pedro",
+        resourceId: certPedro.id,
         status: "SUCCESS",
         detail: "Demo certificate rejection",
       },
@@ -570,7 +675,7 @@ async function main() {
         userRole: admin.role,
         action: "REVOKE_CERTIFICATE",
         resourceType: "certificate",
-        resourceId: "cert_demo_revocado_jorge",
+        resourceId: certJorge.id,
         status: "SUCCESS",
         detail: "Demo certificate revocation",
       },
@@ -585,6 +690,42 @@ async function main() {
         resourceId: "file_demo_text",
         status: "SUCCESS",
         detail: "Demo encrypted file preview",
+      },
+      {
+        id: randomId("audit"),
+        timestamp: dateFromToday(-70),
+        userId: admin.id,
+        userName: admin.name,
+        userRole: admin.role,
+        action: "UPDATE_USER_ROLE",
+        resourceType: "user",
+        resourceId: staff3.id,
+        status: "SUCCESS",
+        detail: "Demo role update event",
+      },
+      {
+        id: randomId("audit"),
+        timestamp: dateFromToday(-365),
+        userId: admin3.id,
+        userName: admin3.name,
+        userRole: admin3.role,
+        action: "CERTIFICATE_PDF_DOWNLOAD",
+        resourceType: "certificate",
+        resourceId: certAna.id,
+        status: "SUCCESS",
+        detail: "Demo PDF download event",
+      },
+      {
+        id: randomId("audit"),
+        timestamp: dateFromToday(-510),
+        userId: staff2.id,
+        userName: staff2.name,
+        userRole: staff2.role,
+        action: "CERTIFICATE_ISSUE",
+        resourceType: "certificate",
+        resourceId: extraCertificates[19]?.id ?? certAna.id,
+        status: "SUCCESS",
+        detail: "Demo old certificate issue event",
       },
     ],
   });

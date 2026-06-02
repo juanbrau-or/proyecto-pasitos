@@ -1,4 +1,4 @@
-import { Download, ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { StatusPill } from "@/components/ui/status-pill";
 import { formatGrade, resultLabel } from "@/lib/certificate-batch";
@@ -8,16 +8,16 @@ import {
   type CertificateCryptoVerification,
 } from "@/lib/certificates";
 import { prisma } from "@/lib/db/prisma";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatCertificateStatus, formatDate, formatDateTime, formatRole } from "@/lib/format";
 import { truncateMiddle } from "@/lib/hash";
-import { isRole, roleLabels } from "@/lib/rbac";
+import { isRole } from "@/lib/rbac";
 import type { CertificateStatus } from "@/types/domain";
 
 const statusHeadlines: Record<CertificateStatus, string> = {
-  VALID: "Certificado valido y vigente",
+  VALID: "Certificado válido y vigente",
   EXPIRED: "Certificado firmado, pero vencido",
-  PENDING_SIGNATURE: "Este certificado existe, pero aun no cuenta con firma institucional.",
-  REJECTED: "Este certificado fue rechazado y no cuenta con firma institucional valida.",
+  PENDING_SIGNATURE: "Este certificado existe, pero aún no cuenta con firma institucional.",
+  REJECTED: "Este certificado fue rechazado y no cuenta con firma institucional válida.",
   REVOKED: "Este certificado fue revocado.",
   DELETED: "Certificado no encontrado.",
   NOT_FOUND: "Certificado no encontrado.",
@@ -26,9 +26,9 @@ const statusHeadlines: Record<CertificateStatus, string> = {
 function cryptoStatusLabel(verification: CertificateCryptoVerification): string {
   switch (verification.status) {
     case "valid":
-      return "Firma institucional valida";
+      return "Firma institucional válida";
     case "invalid":
-      return "Firma GPG no valida";
+      return "Firma GPG no válida";
     case "service-unavailable":
       return "Firma no verificable: servicio GPG no disponible";
     case "canonical-payload-hash-mismatch":
@@ -53,10 +53,10 @@ function cryptoStatusLabel(verification: CertificateCryptoVerification): string 
 
 function primaryHeadline(status: CertificateStatus, verification: CertificateCryptoVerification): string {
   if (verification.status === "invalid" || verification.status === "canonical-payload-hash-mismatch") {
-    return "Firma institucional no valida";
+    return "Firma institucional no válida";
   }
   if (verification.status === "legacy-missing-payload") {
-    return "Certificado heredado sin evidencia criptografica completa";
+    return "Certificado heredado sin evidencia criptográfica completa";
   }
   if (verification.status === "missing-signature") {
     return "Certificado firmado incompleto";
@@ -77,10 +77,10 @@ function primaryStatusPill(status: CertificateStatus, verification: CertificateC
 }
 
 function primaryPillLabel(status: CertificateStatus, verification: CertificateCryptoVerification): string {
-  if (verification.status === "invalid" || verification.status === "canonical-payload-hash-mismatch") return "Firma no valida";
+  if (verification.status === "invalid" || verification.status === "canonical-payload-hash-mismatch") return "Firma no válida";
   if (verification.status === "legacy-missing-payload") return "Firma no verificable";
   if (verification.status === "missing-signature") return "Firma incompleta";
-  if (status === "VALID") return "Valido";
+  if (status === "VALID") return "Válido";
   if (status === "EXPIRED") return "Vencido";
   if (status === "PENDING_SIGNATURE") return "Pendiente";
   if (status === "REJECTED") return "Rechazado";
@@ -93,25 +93,25 @@ function trustMessage(status: CertificateStatus, verification: CertificateCrypto
     return "La firma GPG no coincide con los datos registrados. Contacta a Pasitos antes de confiar en este certificado.";
   }
   if (verification.status === "canonical-payload-hash-mismatch") {
-    return "El payload firmado guardado no coincide con su huella. Este certificado requiere revision interna.";
+    return "El payload firmado guardado no coincide con su huella. Este certificado requiere revisión interna.";
   }
   if (verification.status === "legacy-missing-payload") {
-    return "Este certificado fue creado antes de la evidencia criptografica actual o no tiene el payload firmado persistido.";
+    return "Este certificado fue creado antes de la evidencia criptográfica actual o no tiene el payload firmado persistido.";
   }
   if (verification.status === "service-unavailable") {
     return "El certificado tiene firma institucional registrada, pero no fue posible verificarla en vivo en este momento.";
   }
   if (verification.status === "missing-signature") {
-    return "El registro aparece como firmado, pero no tiene todos los datos criptograficos necesarios.";
+    return "El registro aparece como firmado, pero no tiene todos los datos criptográficos necesarios.";
   }
   if (status === "VALID") {
-    return "La informacion registrada coincide con una firma institucional vigente.";
+    return "La información registrada coincide con una firma institucional vigente.";
   }
   if (status === "EXPIRED") {
-    return "La firma institucional es valida, pero la fecha de vencimiento ya paso.";
+    return "La firma institucional es válida, pero la fecha de vencimiento ya pasó.";
   }
   if (status === "PENDING_SIGNATURE") {
-    return "No debe usarse como constancia validada hasta que ADMIN la firme institucionalmente.";
+    return "No debe usarse como constancia validada hasta que tenga firma institucional.";
   }
   if (status === "REJECTED") {
     return "Este registro no fue aprobado para firma institucional.";
@@ -159,7 +159,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
   const pdfAvailable = canShowPdf(status, verification, Boolean(certificate.signature));
   const signerName = certificate.signedBy?.name ?? certificate.signedByUserId ?? "No disponible";
   const signerRole = certificate.signedBy && isRole(certificate.signedBy.role)
-    ? `${certificate.signedBy.role} - ${roleLabels[certificate.signedBy.role]}`
+    ? formatRole(certificate.signedBy.role)
     : "No disponible";
 
   return (
@@ -174,7 +174,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
           </div>
 
           <div>
-            <p className="eyebrow">Resultado de verificacion</p>
+            <p className="eyebrow">Resultado de verificación</p>
             <h1 className="page-title">{certificate.studentName}</h1>
             <h2 className="verify-headline">{headline}</h2>
             <p className="page-description">{trustMessage(status, verification)}</p>
@@ -190,7 +190,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
               <dd>{resultLabel(certificate.result)}</dd>
             </div>
             <div>
-              <dt>Calificacion</dt>
+              <dt>Calificación</dt>
               <dd>{formatGrade(certificate.grade)}</dd>
             </div>
             <div>
@@ -216,13 +216,10 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
                 >
                   <ExternalLink size={17} /> Ver PDF
                 </Link>
-                <Link className="secondary-button" href={`/api/certificates/${certificate.id}/pdf?disposition=attachment`}>
-                  <Download size={17} /> Descargar PDF
-                </Link>
               </>
             ) : (
               <p className="page-description" style={{ margin: 0 }}>
-                El PDF solo esta disponible para certificados firmados que no esten rechazados, revocados ni eliminados.
+                El PDF solo está disponible para certificados firmados que no estén rechazados, revocados ni eliminados.
               </p>
             )}
             <Link className="outline-button" href="/verify">Verificar otro</Link>
@@ -231,17 +228,17 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
         </div>
 
         <details className="technical-details">
-          <summary>Mas informacion tecnica y criptografica</summary>
+          <summary>Más información técnica y criptográfica</summary>
           <div className="technical-grid">
             <div>
               <h2 className="section-title">Identidad del certificado</h2>
               <p><strong>ID:</strong> <span className="hash">{certificate.id}</span></p>
-              <p><strong>Estado interno:</strong> {certificate.status}</p>
+              <p><strong>Estado interno:</strong> {formatCertificateStatus(certificateStatus(certificate))}</p>
               <p><strong>Creado:</strong> {formatDateTime(certificate.createdAt)}</p>
               <p><strong>Hash:</strong> SHA-256</p>
               <p><strong>Huella:</strong></p>
               <p className="hash">{certificate.contentHash}</p>
-              <p><strong>Payload firmado:</strong> {certificate.canonicalPayload ? "Persistido internamente, no publico por contener datos personales." : "No disponible"}</p>
+              <p><strong>Payload firmado:</strong> {certificate.canonicalPayload ? "Persistido internamente, no público por contener datos personales." : "No disponible"}</p>
               <p><strong>Hash del payload firmado:</strong></p>
               <p className="hash">{certificate.canonicalPayloadHash ?? "No disponible"}</p>
               {verification.expectedCanonicalPayloadHash ? (
@@ -260,7 +257,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
 
             <div>
               <h2 className="section-title">Firma institucional</h2>
-              <p><strong>Estado criptografico:</strong> {cryptoStatusLabel(verification)}</p>
+              <p><strong>Estado criptográfico:</strong> {cryptoStatusLabel(verification)}</p>
               <p><strong>Algoritmo:</strong> {certificate.signatureAlgorithm ?? "Pendiente"}</p>
               <p>
                 <strong>Llave:</strong>{" "}
@@ -275,13 +272,13 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
 
           {certificate.revokedAt ? (
             <div className="technical-note">
-              <strong>Revocacion:</strong> {formatDateTime(certificate.revokedAt)}. {certificate.revocationReason ?? "Sin motivo publico registrado."}
+              <strong>Revocación:</strong> {formatDateTime(certificate.revokedAt)}. {certificate.revocationReason ?? "Sin motivo público registrado."}
             </div>
           ) : null}
 
           {certificate.rejectedAt ? (
             <div className="technical-note">
-              <strong>Rechazo:</strong> {formatDateTime(certificate.rejectedAt)}. {certificate.rejectionReason ?? "Sin motivo publico registrado."}
+              <strong>Rechazo:</strong> {formatDateTime(certificate.rejectedAt)}. {certificate.rejectionReason ?? "Sin motivo público registrado."}
             </div>
           ) : null}
 
@@ -291,7 +288,7 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
           </div>
 
           <div className="technical-note">
-            <strong>Privacidad:</strong> el payload canonico completo no se muestra publicamente porque protege datos internos como CURP, fecha de nacimiento y correo electronico.
+            <strong>Privacidad:</strong> el payload canónico completo no se muestra públicamente porque protege datos internos como CURP, fecha de nacimiento y correo electrónico.
           </div>
         </details>
       </section>

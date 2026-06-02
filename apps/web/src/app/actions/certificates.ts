@@ -110,7 +110,8 @@ export async function revokeCertificateAction(formData: FormData) {
 
 export async function deleteCertificateAction(formData: FormData) {
   const certificateId = String(formData.get("certificateId") ?? "");
-  if (formData.get("confirmDelete") !== "on") throw new Error("Confirma la eliminacion del certificado.");
+  if (formData.get("confirmDelete") !== "on") throw new Error("Confirma la eliminación del certificado.");
+  if (formData.get("finalConfirmDelete") !== "on") throw new Error("Confirma la advertencia final de eliminación.");
   const actor = await requirePermission("DELETE_CERTIFICATE", { resourceType: "certificate", resourceId: certificateId });
   await deleteCertificate(certificateId, actor);
 

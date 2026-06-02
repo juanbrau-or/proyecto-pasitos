@@ -3,30 +3,31 @@
 ## Certificado creado por ADMIN
 
 1. ADMIN entra a `Certificados`.
-2. Captura nombre(s), apellidos, fecha de nacimiento, CURP, correo, curso, fecha de inicio, fecha de termino, calificacion, resultado y fecha de emision.
+2. Captura nombre(s), apellidos, fecha de nacimiento, CURP, correo, curso, fecha de inicio, fecha de término, calificación, resultado y fecha de emisión.
 3. El servidor valida campos, normaliza CURP/correo/resultado y revisa duplicados vigentes o pendientes para esa persona y curso.
-4. Define `signedAt` antes de firmar.
-5. Construye `canonicalPayload` version `certificate-v2` con el registro interno completo.
-6. `signAndVerifyCertificatePayload` envia ese string exacto al servicio Python.
-7. El servicio Python firma bytes UTF-8 en modo GPG detached.
-8. La app verifica inmediatamente la firma contra el mismo string.
-9. Solo si la verificacion pasa se guarda `SIGNED`, firma, algoritmo, fingerprint, firmante, `signedAt`, `canonicalPayload` y `canonicalPayloadHash`.
-10. Se genera PDF institucional con QR a `/verify/[id]`.
-11. Se registra auditoria.
+4. Genera un folio alfanumérico de 16 caracteres con verificación de colisión.
+5. Define `signedAt` antes de firmar.
+6. Construye `canonicalPayload` versión `certificate-v2` con el registro interno completo.
+7. `signAndVerifyCertificatePayload` envía ese string exacto al servicio Python.
+8. El servicio Python firma bytes UTF-8 en modo GPG detached.
+9. La app verifica inmediatamente la firma contra el mismo string.
+10. Solo si la verificación pasa se guarda `SIGNED`, firma, algoritmo, fingerprint, firmante, `signedAt`, `canonicalPayload` y `canonicalPayloadHash`.
+11. Se genera PDF institucional con QR a `/verify/[id]`.
+12. Se registra auditoría.
 
-Si la firma o verificacion inmediata falla, no se guarda un certificado `SIGNED` invalido.
+Si la firma o verificación inmediata falla, no se guarda un certificado `SIGNED` inválido.
 
 ## Certificado creado por STAFF
 
 1. STAFF captura los mismos campos.
 2. El servidor valida y revisa duplicados.
 3. Se guarda el certificado en estado `PENDING_SIGNATURE`.
-4. No se genera PDF descargable ni se muestra como valido publicamente.
-5. ADMIN puede firmarlo despues desde pendientes.
+4. No se genera PDF descargable ni se muestra como válido públicamente.
+5. ADMIN puede firmarlo después desde pendientes.
 
-## Emision en lote
+## Emisión en lote
 
-La captura manual usa una linea por certificado con 11 columnas:
+La captura manual usa una línea por certificado con 11 columnas:
 
 ```txt
 nombres, apellidos, fechaNacimiento, curp, email, curso, fechaInicio, fechaTermino, calificacion, resultado, fechaEmision
@@ -34,63 +35,62 @@ nombres, apellidos, fechaNacimiento, curp, email, curso, fechaInicio, fechaTermi
 
 El CSV acepta los mismos encabezados y equivalentes como `nombre`, `apellido`, `correo`, `grade`, `course`, `startDate`, `endDate` e `issueDate`.
 
-Ejemplo:
-
-```csv
-nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaTermino,calificacion,resultado,fechaEmision
-Ana Maria,Lopez Hernandez,2001-05-18,LOHA010518MJCPRNA4,ana@example.com,Puericultura,2026-01-10,2026-03-20,95,ACREDITADO,2026-03-28
-```
-
 El cliente previsualiza errores y el servidor revalida todo antes de crear registros. Si el actor es ADMIN, cada certificado se firma; si es STAFF, queda pendiente.
 
-## Regla anti-duplicados
+## Búsqueda y paginación
 
-El servidor bloquea creacion si encuentra otro certificado para la misma persona y curso que este:
+La sección interna de certificados tiene búsqueda server-side por folio, persona, curso, estado y resultado. ADMIN y STAFF también pueden buscar por CURP y correo; LECTOR no usa esos campos.
 
-- `SIGNED` y no vencido;
-- o `PENDING_SIGNATURE`.
+La paginación permite elegir 5, 10, 20 o 50 certificados por página y conserva búsqueda/filtros en query params.
 
-La identidad usa CURP + curso. Si en un caso futuro no hubiera CURP, se usa nombre(s) + apellidos + fecha de nacimiento + curso. Certificados vencidos, rechazados, revocados o eliminados no bloquean.
+## Rechazo, revocación y eliminación
 
-## Firma individual y masiva
+ADMIN puede rechazar certificados pendientes con motivo. Un certificado firmado activo debe revocarse antes de aplicar soft delete.
 
-ADMIN puede firmar uno o varios certificados pendientes. Cada certificado se procesa individualmente con el mismo helper usado por la creacion ADMIN. Los fallos se reportan sin cambiar certificados fallidos a `SIGNED`.
+La eliminación de certificados requiere una confirmación inicial y una advertencia final. La verificación pública trata eliminados como no encontrados y revocados como no válidos.
 
-## Rechazo, revocacion y eliminacion
+## Verificación pública
 
-ADMIN puede rechazar certificados pendientes con motivo. Un certificado firmado activo debe revocarse antes de aplicar soft delete. La verificacion publica trata eliminados como no encontrados y revocados como no validos.
-
-## Verificacion publica
-
-`/verify/[id]` muestra informacion humana primero:
+`/verify/[id]` muestra información humana primero:
 
 - nombre completo;
 - estado;
 - curso;
 - resultado;
-- calificacion;
-- fecha de emision;
+- calificación;
+- fecha de emisión;
 - periodo;
-- acciones de PDF si aplica.
+- acción **Ver PDF** si aplica.
 
-La seccion tecnica inicia colapsada y muestra hash, algoritmo, fingerprint, firmante y estado GPG. No muestra CURP, fecha de nacimiento, correo ni `canonicalPayload` completo.
+La sección técnica inicia colapsada y muestra hash, algoritmo, fingerprint, firmante y estado GPG. No muestra CURP, fecha de nacimiento, correo ni `canonicalPayload` completo. La página pública no muestra botón separado de **Descargar PDF**.
 
 ## PDF
 
-El PDF es horizontal, con marco morado, marca Pasitos, folio visible, nombre grande, curso destacado, periodo, resultado, calificacion, QR y nota de firma digital. No incluye CURP, fecha de nacimiento, correo ni datos de expediente.
+El PDF es horizontal, con marco morado, marca Pasitos, folio visible, nombre destacado, curso, periodo, resultado, calificación, QR y nota de firma digital. No incluye CURP, fecha de nacimiento, correo ni datos de expediente.
+
+Los textos largos se ajustan con helpers de PDF para evitar desbordes.
 
 ## Expedientes seguros
 
 1. ADMIN o STAFF entra a `Expedientes seguros`.
-2. Navega desde `Inicio` por carpetas anidadas mediante breadcrumb.
-3. Puede crear subcarpetas dentro de la carpeta actual si tiene permiso.
-4. Puede subir archivos a la carpeta actual; el servidor cifra con AES-256-GCM.
-5. ADMIN o STAFF puede mover archivos; ADMIN puede renombrar, mover y eliminar carpetas vacias.
-6. LECTOR navega carpetas y ve metadatos, pero no descarga ni previsualiza contenido desencriptado.
-7. Preview, descarga, subida, movimientos, eliminaciones y accesos denegados se auditan.
+2. Ve primero las acciones principales: nueva carpeta, subir archivo y resumen de carpeta actual.
+3. Navega desde `Inicio` por carpetas anidadas mediante breadcrumb.
+4. Puede crear subcarpetas dentro de la carpeta actual si tiene permiso.
+5. Puede subir archivos a la carpeta actual; el servidor cifra con AES-256-GCM.
+6. ADMIN o STAFF puede mover archivos; ADMIN puede renombrar, mover y eliminar carpetas vacías.
+7. LECTOR navega carpetas y ve metadatos, pero no descarga ni previsualiza contenido desencriptado.
+8. Preview, descarga, subida, movimientos, eliminaciones y accesos denegados se auditan.
 
-## Analitica y auditoria
+## Analítica y auditoría
 
-Analitica permite elegir ultimo mes, 3 meses, 6 meses, ultimo ano o todo. Las graficas son agregadas y no exponen datos sensibles.
+Analítica permite elegir un periodo flexible con cantidad y unidad:
 
-Auditoria muestra primero graficas por estado, accion, recurso y tiempo. El detalle completo esta dentro de `Ver detalle de eventos` y permite filtros por estado, accion y recurso.
+```txt
+Últimos [30] [días]
+Últimos [6] [meses]
+Últimos [1] [años]
+```
+
+Las gráficas son agregadas y no exponen datos sensibles. Incluyen certificados por estado, certificados por curso, ranking de cursos, resultado por curso, certificados en el tiempo, resultados y calificaciones por rango.
+
+Auditoría muestra gráficas por estado, acción, recurso y tiempo. El detalle completo está dentro de `Ver detalle de eventos` y permite filtros por estado, acción y recurso.

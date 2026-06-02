@@ -28,6 +28,13 @@ export interface TimeRow {
   value?: number;
 }
 
+export interface CourseResultRow {
+  name: string;
+  acreditados: number;
+  "no acreditados": number;
+  pendientes: number;
+}
+
 const colors = ["#2463ff", "#a765d6", "#e7377a", "#087f5b", "#b7791f", "#51495f", "#14b8a6", "#f97316"];
 
 function EmptyChart() {
@@ -79,6 +86,24 @@ export function CertificateTimeChart({ data }: { data: TimeRow[] }) {
         <Line type="monotone" dataKey="emitidos" stroke="#2463ff" strokeWidth={2} dot={{ r: 3 }} />
         <Line type="monotone" dataKey="firmados" stroke="#e7377a" strokeWidth={2} dot={{ r: 3 }} />
       </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function CourseResultChart({ data }: { data: CourseResultRow[] }) {
+  if (data.length === 0) return <EmptyChart />;
+  return (
+    <ResponsiveContainer width="100%" height={300}>
+      <BarChart data={data} margin={{ top: 8, right: 10, left: -18, bottom: 34 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#e8def5" />
+        <XAxis dataKey="name" angle={-18} textAnchor="end" interval={0} height={72} tick={{ fontSize: 11 }} />
+        <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+        <Tooltip />
+        <Legend />
+        <Bar dataKey="acreditados" stackId="resultado" fill="#087f5b" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="no acreditados" stackId="resultado" fill="#c2255c" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="pendientes" stackId="resultado" fill="#b7791f" radius={[4, 4, 0, 0]} />
+      </BarChart>
     </ResponsiveContainer>
   );
 }

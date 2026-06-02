@@ -76,7 +76,7 @@ export async function ensureDefaultSecureFolder(createdByUserId?: string): Promi
     data: {
       id: DEFAULT_SECURE_FOLDER_ID,
       name: DEFAULT_SECURE_FOLDER_NAME,
-      description: "Carpeta raiz para expedientes cifrados.",
+      description: "Carpeta raíz para expedientes cifrados.",
       createdByUserId: await defaultFolderCreatorId(createdByUserId),
     },
     select: { id: true, name: true },
@@ -99,7 +99,7 @@ async function resolveActiveFolderId(folderId: string | null | undefined, actorI
     where: { id: requested, deletedAt: null },
     select: { id: true },
   });
-  if (!folder) throw new Error("La carpeta seleccionada no existe o no esta disponible.");
+  if (!folder) throw new Error("La carpeta seleccionada no existe o no está disponible.");
   return folder.id;
 }
 
@@ -113,7 +113,7 @@ async function assertNoDuplicateSibling(name: string, parentId: string | null, e
     },
     select: { id: true },
   });
-  if (existing) throw new Error("Ya existe una carpeta activa con ese nombre en esta ubicacion.");
+  if (existing) throw new Error("Ya existe una carpeta activa con ese nombre en esta ubicación.");
 }
 
 export async function listFolderOptions(): Promise<FolderOption[]> {
@@ -283,7 +283,7 @@ export async function renameSecureFolder(folderId: string, name: string, actor: 
     });
     throw new Error("No tienes permisos para renombrar carpetas.");
   }
-  if (folderId === DEFAULT_SECURE_FOLDER_ID) throw new Error("La carpeta raiz no se puede renombrar.");
+  if (folderId === DEFAULT_SECURE_FOLDER_ID) throw new Error("La carpeta raíz no se puede renombrar.");
 
   const folder = await prisma.secureFolder.findFirst({ where: { id: folderId, deletedAt: null } });
   if (!folder) throw new Error("Carpeta no encontrada.");
@@ -325,7 +325,7 @@ export async function moveSecureFolder(folderId: string, parentId: string, actor
   const folder = await prisma.secureFolder.findFirst({ where: { id: folderId, deletedAt: null } });
   if (!folder) throw new Error("Carpeta no encontrada.");
   const targetParentId = await resolveActiveFolderId(parentId, actor.id);
-  if (targetParentId === folder.id) throw new Error("Una carpeta no puede moverse dentro de si misma.");
+  if (targetParentId === folder.id) throw new Error("Una carpeta no puede moverse dentro de sí misma.");
   if (await isDescendantFolder(folder.id, targetParentId)) {
     throw new Error("No se puede mover una carpeta dentro de una subcarpeta propia.");
   }
@@ -360,7 +360,7 @@ export async function deleteSecureFolder(folderId: string, actor: AuditActor) {
     });
     throw new Error("No tienes permisos para eliminar carpetas.");
   }
-  if (folderId === DEFAULT_SECURE_FOLDER_ID) throw new Error("La carpeta raiz no se puede eliminar.");
+  if (folderId === DEFAULT_SECURE_FOLDER_ID) throw new Error("La carpeta raíz no se puede eliminar.");
 
   const folder = await prisma.secureFolder.findFirst({ where: { id: folderId, deletedAt: null } });
   if (!folder) throw new Error("Carpeta no encontrada.");
@@ -377,7 +377,7 @@ export async function deleteSecureFolder(folderId: string, actor: AuditActor) {
       status: "DENIED",
       detail: `Folder not empty. files=${files} children=${children}`,
     });
-    throw new Error("Solo se pueden eliminar carpetas vacias.");
+    throw new Error("Solo se pueden eliminar carpetas vacías.");
   }
 
   const deleted = await prisma.secureFolder.update({
@@ -445,7 +445,7 @@ export async function deleteSecureFile(fileId: string, reason: string, actor: Au
   }
 
   const cleanReason = reason.trim();
-  if (!cleanReason) throw new Error("El motivo de eliminacion es obligatorio.");
+  if (!cleanReason) throw new Error("El motivo de eliminación es obligatorio.");
 
   const secureFile = await prisma.secureFile.findFirst({ where: { id: fileId, deletedAt: null } });
   if (!secureFile) throw new Error("Expediente no encontrado.");

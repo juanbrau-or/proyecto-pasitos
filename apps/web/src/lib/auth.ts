@@ -12,7 +12,7 @@ export interface CurrentUser {
 }
 
 export class PermissionError extends Error {
-  constructor(message = "No tienes permisos para realizar esta accion.") {
+  constructor(message = "No tienes permisos para realizar esta acción.") {
     super(message);
     this.name = "PermissionError";
   }
@@ -51,7 +51,7 @@ export async function requirePermission(
       status: "DENIED",
       detail: options?.detail ?? `Missing session for ${permission}`,
     });
-    throw new PermissionError("Debes iniciar sesion.");
+    throw new PermissionError("Debes iniciar sesión.");
   }
 
   if (!can(user.role, permission)) {

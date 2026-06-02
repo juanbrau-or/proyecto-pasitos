@@ -29,6 +29,7 @@ export type AuditAction =
   | "ANALYTICS_READ"
   | "AUDIT_READ"
   | "CREATE_USER"
+  | "UPDATE_USER_ROLE"
   | "DISABLE_USER"
   | "ENABLE_USER"
   | "PERMISSION_DENIED";

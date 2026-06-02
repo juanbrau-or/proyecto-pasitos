@@ -1,47 +1,49 @@
 # Producto Pasitos
 
-La plataforma interna de Pasitos centraliza procesos administrativos sensibles para una organizacion pequena:
+La plataforma interna de Pasitos centraliza procesos administrativos sensibles para una organización pequeña:
 
-- emision y verificacion publica de certificados digitales;
-- firma criptografica institucional de certificados;
+- emisión y verificación pública de certificados digitales;
+- firma criptográfica institucional de certificados;
 - expedientes seguros cifrados con explorador de carpetas anidadas;
-- analitica operativa agregada con graficas;
-- auditoria visual y detalle filtrable;
-- autenticacion y control de acceso por roles.
+- analítica operativa agregada con gráficas;
+- auditoría visual y detalle filtrable;
+- autenticación y control de acceso por roles.
 
-El modulo separado de documentos institucionales fue retirado. El servicio GPG se conserva porque sigue firmando certificados.
+El módulo separado de documentos institucionales fue retirado. El servicio GPG se conserva porque sigue firmando certificados.
 
-## Modulos
+## Módulos
 
-- **Resumen:** indicadores rapidos y eventos recientes.
-- **Certificados:** emision individual y en lote con nombre(s), apellidos, fecha de nacimiento, CURP, correo, curso, fechas, calificacion, resultado y fecha de emision.
-- **Expedientes seguros:** explorador de archivos con carpeta raiz, subcarpetas, breadcrumb, busqueda, filtros, carga cifrada, movimiento y eliminacion segura.
-- **Analitica:** graficas agregadas por periodo sin exponer CURP, fecha de nacimiento, correo ni contenido de expedientes.
-- **Auditoria:** graficas por estado, accion, recurso y tiempo; detalle completo colapsado con filtros, solo para ADMIN.
-- **Usuarios:** administracion de usuarios internos por ADMIN en `/dashboard/users`.
-- **Aviso de privacidad:** ruta publica `/aviso-de-privacidad`.
+- **Resumen:** indicadores rápidos y eventos recientes con leyendas humanas.
+- **Certificados:** emisión individual y en lote con nombre(s), apellidos, fecha de nacimiento, CURP, correo, curso, fechas, calificación, resultado y fecha de emisión. Incluye buscador, paginación y selector de registros por página.
+- **Expedientes seguros:** explorador de archivos con carpeta raíz, subcarpetas, breadcrumb, búsqueda, filtros, carga cifrada, movimiento y eliminación segura.
+- **Analítica:** métricas y gráficas agregadas por periodo flexible en días, meses o años. Incluye certificados por curso, ranking de cursos y resultado por curso.
+- **Auditoría:** gráficas por estado, acción, recurso y tiempo; detalle completo colapsado con filtros, solo para ADMIN.
+- **Usuarios:** administración de usuarios internos por ADMIN en `/dashboard/users`, incluyendo creación, activación, desactivación y actualización de roles.
+- **Aviso de privacidad:** ruta pública `/aviso-de-privacidad`.
 
 ## Certificados y privacidad
 
-Los certificados guardan datos internos suficientes para trazabilidad e integridad criptografica. El payload GPG protege el registro completo, incluyendo datos sensibles o de cuidado especial.
+Los certificados guardan datos internos suficientes para trazabilidad e integridad criptográfica. El payload GPG protege el registro completo, incluyendo datos sensibles o de cuidado especial.
 
-La verificacion publica y el PDF muestran solo:
+Los folios nuevos son códigos alfanuméricos de 16 caracteres, sin prefijo `cert_` y sin guiones bajos.
+
+La verificación pública y el PDF muestran solo:
 
 - nombre completo;
 - curso;
 - resultado;
-- calificacion;
-- fecha de emision;
+- calificación;
+- fecha de emisión;
 - periodo del curso/vigencia;
-- folio de verificacion;
+- folio de verificación;
 - QR o URL;
-- evidencia tecnica no sensible.
+- evidencia técnica no sensible.
 
-No muestran CURP, fecha de nacimiento, correo electronico ni payload canonico completo.
+No muestran CURP, fecha de nacimiento, correo electrónico ni payload canónico completo. En `/verify/[id]` solo se muestra la acción **Ver PDF**; la descarga directa queda disponible desde el visor del navegador. En la sección interna de certificados se conservan **Ver PDF** y **Descargar PDF**.
 
 ## Duplicados
 
-No se permite crear un certificado vigente o pendiente para la misma persona y el mismo curso. La regla usa CURP + curso y, como respaldo, nombre(s) + apellidos + fecha de nacimiento + curso. Certificados vencidos, rechazados, revocados o eliminados no bloquean una nueva emision.
+No se permite crear un certificado vigente o pendiente para la misma persona y el mismo curso. La regla usa CURP + curso y, como respaldo, nombre(s) + apellidos + fecha de nacimiento + curso. Certificados vencidos, rechazados, revocados o eliminados no bloquean una nueva emisión.
 
 ## Datos demo
 
@@ -51,4 +53,4 @@ El seed crea tres usuarios por rol:
 - STAFF: `staff1@pasitos.local`, `staff2@pasitos.local`, `staff3@pasitos.local`
 - LECTOR: `lector1@pasitos.local`, `lector2@pasitos.local`, `lector3@pasitos.local`
 
-Tambien crea certificados vigentes, vencidos, pendientes, rechazados y revocados; expedientes en carpetas anidadas; y auditoria distribuida en distintos periodos. Los certificados `SIGNED` solo se crean como firmados si el servicio GPG esta disponible.
+También crea certificados vigentes, vencidos, pendientes, rechazados y revocados; cursos con distintos volúmenes; certificados recientes y antiguos; expedientes en carpetas anidadas; y auditoría distribuida en distintos periodos. Los certificados `SIGNED` solo se crean como firmados si el servicio GPG está disponible.

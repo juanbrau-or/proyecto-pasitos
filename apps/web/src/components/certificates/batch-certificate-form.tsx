@@ -5,6 +5,7 @@ import { useMemo, useState, type ChangeEvent } from "react";
 import {
   parseCertificateCsv,
   parseManualCertificateEntries,
+  resultLabel,
   type CertificateBatchParseResult,
 } from "@/lib/certificate-batch";
 
@@ -41,7 +42,7 @@ export function BatchCertificateForm({
 
     setCsvFileName(file.name);
     if (!file.name.toLowerCase().endsWith(".csv")) {
-      setCsvResult({ students: [], errors: [{ row: 0, message: "El archivo debe tener extension .csv." }] });
+      setCsvResult({ students: [], errors: [{ row: 0, message: "El archivo debe tener extensión .csv." }] });
       return;
     }
 
@@ -62,7 +63,7 @@ export function BatchCertificateForm({
 
       {mode === "manual" ? (
         <div className="field">
-          <label htmlFor="manualEntries">Estudiantes y calificacion</label>
+          <label htmlFor="manualEntries">Estudiantes y calificación</label>
           <textarea
             id="manualEntries"
             name="manualEntries"
@@ -101,7 +102,7 @@ export function BatchCertificateForm({
                   <th>Persona</th>
                   <th>Curso</th>
                   <th>Resultado</th>
-                  <th>Calificacion</th>
+                  <th>Calificación</th>
                 </tr>
               </thead>
               <tbody>
@@ -109,7 +110,7 @@ export function BatchCertificateForm({
                   <tr key={`${student.curp}-${index}`}>
                     <td>{student.firstName} {student.lastName}</td>
                     <td>{student.course}</td>
-                    <td>{student.result}</td>
+                    <td>{resultLabel(student.result)}</td>
                     <td>{student.grade}</td>
                   </tr>
                 ))}

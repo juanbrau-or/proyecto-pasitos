@@ -19,7 +19,7 @@ export default async function VerifyPage({
           </div>
           <div>
             <p className="brand-title">Pasitos</p>
-            <p className="brand-subtitle" style={{ color: "var(--muted)" }}>Verificacion publica</p>
+            <p className="brand-subtitle" style={{ color: "var(--muted)" }}>Verificación pública</p>
           </div>
         </div>
         <p className="eyebrow">Certificados digitales</p>
@@ -28,7 +28,7 @@ export default async function VerifyPage({
         <form className="form-grid" method="get" action="/verify" style={{ marginTop: 22 }}>
           <div className="field">
             <label htmlFor="id">ID del certificado</label>
-            <input id="id" name="id" required placeholder="cert_..." />
+            <input id="id" name="id" required placeholder="A7K9M2Q8X4P6Z2RT" />
           </div>
           <button className="button" type="submit"><Search size={17} /> Verificar</button>
         </form>

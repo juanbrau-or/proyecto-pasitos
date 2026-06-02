@@ -1,10 +1,10 @@
 # Seguridad
 
-## Autenticacion
+## Autenticación
 
-La autenticacion usa cookie HTTP-only con payload firmado por HMAC-SHA256. El servidor consulta la base para confirmar que el usuario siga activo.
+La autenticación usa cookie HTTP-only con payload firmado por HMAC-SHA256. El servidor consulta la base para confirmar que el usuario siga activo.
 
-Variable critica:
+Variable crítica:
 
 ```env
 AUTH_SECRET="secreto-largo"
@@ -18,26 +18,26 @@ RBAC se valida en tres capas:
 - UI para ocultar acciones no permitidas;
 - server actions y rutas API para validar antes de mutar, firmar o desencriptar.
 
-## Firma criptografica
+## Firma criptográfica
 
-Los certificados no usan solo hash interno. La app crea un payload canonico y solicita una firma GPG detached al servicio Python con `python-gnupg`.
+Los certificados no usan solo hash interno. La app crea un payload canónico y solicita una firma GPG detached al servicio Python con `python-gnupg`.
 
 El servicio firma los bytes UTF-8 exactos recibidos. Para GnuPG no interactivo usa `--pinentry-mode loopback` y passphrase demo `pasitos-dev-gpg-passphrase-change-me` salvo que variables de entorno indiquen otra.
 
-## Payload canonico de certificados
+## Payload canónico de certificados
 
-`buildCertificateCanonicalPayload` genera payload version `certificate-v2` con:
+`buildCertificateCanonicalPayload` genera payload versión `certificate-v2` con:
 
-- ID;
+- folio alfanumérico de 16 caracteres;
 - nombre(s), apellidos y nombre completo;
 - fecha de nacimiento;
 - CURP;
 - correo;
 - curso;
-- fechas de inicio y termino;
-- calificacion;
+- fechas de inicio y término;
+- calificación;
 - resultado;
-- fecha de emision y vencimiento administrativo;
+- fecha de emisión y vencimiento administrativo;
 - creador;
 - firmante;
 - `signedAt`.
@@ -49,7 +49,7 @@ Este payload puede contener datos personales sensibles o de cuidado especial, po
 - no se expone en `/verify/[id]`;
 - no aparece en el PDF.
 
-La pagina publica solo muestra hash del payload, algoritmo, fingerprint, firmante, fecha de firma y estado criptografico.
+La página pública solo muestra hash del payload, algoritmo, fingerprint, firmante, fecha de firma y estado criptográfico.
 
 ## Regla anti-duplicados
 
@@ -57,22 +57,22 @@ El servidor impide certificados duplicados vigentes o pendientes por persona y c
 
 ## Datos sensibles
 
-CURP, fecha de nacimiento, correo y expedientes no se muestran publicamente. LECTOR no ve CURP/correo/nacimiento completos en listados internos. ADMIN y STAFF pueden verlos para operacion autorizada.
+CURP, fecha de nacimiento, correo y expedientes no se muestran públicamente. LECTOR no ve CURP/correo/nacimiento completos en listados internos. ADMIN y STAFF pueden verlos para operación autorizada y pueden buscarlos internamente.
 
-## Verificacion publica
+## Verificación pública
 
 `/verify/[id]` distingue:
 
-- valido y vigente;
+- válido y vigente;
 - firmado pero vencido;
 - pendiente;
 - rechazado;
 - revocado;
-- firma invalida;
+- firma inválida;
 - firma no verificable por servicio GPG no disponible;
 - evidencia heredada o incompleta.
 
-Si el servicio GPG no responde, la UI reporta "firma no verificable", no "firma invalida".
+Si el servicio GPG no responde, la UI reporta "firma no verificable", no "firma inválida". La vista pública solo muestra **Ver PDF** cuando corresponde; no muestra un botón separado de descarga.
 
 ## Expedientes cifrados
 
@@ -83,26 +83,26 @@ Los archivos se cifran antes de almacenarse con AES-256-GCM:
 - llave derivada con `scrypt` desde `ENCRYPTION_KEY`;
 - almacenamiento privado.
 
-ADMIN y STAFF pueden preview/descarga desencriptada. LECTOR solo ve metadatos. Preview/descarga validan permiso y auditan la operacion.
+ADMIN y STAFF pueden preview/descarga desencriptada. LECTOR solo ve metadatos. Preview/descarga validan permiso y auditan la operación.
 
-Las carpetas de expedientes usan soft delete. Solo ADMIN puede renombrar, mover o eliminar carpetas, y solo se eliminan carpetas vacias. STAFF puede crear carpetas y mover archivos.
+Las carpetas de expedientes usan soft delete. Solo ADMIN puede renombrar, mover o eliminar carpetas, y solo se eliminan carpetas vacías. STAFF puede crear carpetas y mover archivos.
 
-## Auditoria
+## Auditoría
 
 Se auditan operaciones sensibles:
 
 - login exitoso o denegado;
-- emision y firma de certificados;
-- rechazo, revocacion y eliminacion de certificados;
-- visualizacion inline y descarga de PDF;
-- creacion, renombrado, movimiento y eliminacion de carpetas;
-- subida, movimiento, preview, descarga y eliminacion de expedientes;
+- emisión y firma de certificados;
+- rechazo, revocación y eliminación de certificados;
+- visualización inline y descarga de PDF;
+- creación, renombrado, movimiento y eliminación de carpetas;
+- subida, movimiento, preview, descarga y eliminación de expedientes;
 - accesos denegados;
-- lectura de analitica y auditoria;
-- administracion de usuarios.
+- lectura de analítica y auditoría;
+- creación, activación, desactivación y cambio de rol de usuarios.
 
-La auditoria solo es visible para ADMIN y el detalle completo inicia colapsado para evitar exposicion accidental.
+La auditoría solo es visible para ADMIN y el detalle completo inicia colapsado para evitar exposición accidental.
 
 ## Privacidad
 
-La ruta publica `/aviso-de-privacidad` contiene una plantilla funcional alineada al marco mexicano de proteccion de datos personales en posesion de particulares. No sustituye asesoria legal y debe revisarse antes de produccion.
+La ruta pública `/aviso-de-privacidad` contiene una plantilla funcional alineada al marco mexicano de protección de datos personales en posesión de particulares. No sustituye asesoría legal y debe revisarse antes de producción.

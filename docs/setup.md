@@ -9,19 +9,19 @@
 
 ## Variables
 
-Copia la configuracion demo:
+Copia la configuración demo:
 
 ```bash
 cp .env.example apps/web/.env
 ```
 
-Para produccion cambia al menos:
+Para producción cambia al menos:
 
 - `AUTH_SECRET`
 - `ENCRYPTION_KEY`
 - `SIGNING_SERVICE_TOKEN`
 - `PASITOS_GPG_PASSPHRASE`
-- `GNUPGHOME` o `GPG_HOME`, apuntando a un directorio persistente y protegido para el keyring GPG
+- `GNUPGHOME` o `GPG_HOME`, apuntando a un directorio persistente y protegido para el keyring GPG.
 
 ## Instalar y preparar base
 
@@ -32,7 +32,7 @@ pnpm --filter web db:push
 pnpm --filter web db:seed
 ```
 
-Para que los certificados demo firmados, vencidos y revocados tengan firmas GPG reales, inicia el servicio de firma antes de ejecutar `db:seed`. Si el servicio no esta disponible, el seed no crea firmas falsas: esos certificados quedan pendientes de firma.
+Para que los certificados demo firmados, vencidos y revocados tengan firmas GPG reales, inicia el servicio de firma antes de ejecutar `db:seed`. Si el servicio no está disponible, el seed no crea firmas falsas: esos certificados quedan pendientes de firma.
 
 El proyecto demo usa SQLite en `apps/web/prisma/dev.db`. Para regenerar una base local desde cero en desarrollo:
 
@@ -41,9 +41,17 @@ pnpm --filter web exec prisma db push --force-reset
 pnpm --filter web db:seed
 ```
 
-Ese reset es destructivo y borra datos locales. No lo ejecutes contra una base con informacion que necesites conservar.
+Ese reset es destructivo y borra datos locales. No lo ejecutes contra una base con información que necesites conservar.
 
-Secuencia recomendada despues de cambios de schema:
+Si existen datos viejos con folios `cert_`, regenera la base local demo:
+
+```bash
+rm -f apps/web/prisma/dev.db apps/web/prisma/dev.db-journal
+pnpm --filter web db:push
+pnpm --filter web db:seed
+```
+
+Secuencia recomendada después de cambios de schema:
 
 ```bash
 pnpm --filter web db:generate
@@ -69,7 +77,7 @@ La passphrase demo default del keyring local es:
 pasitos-dev-gpg-passphrase-change-me
 ```
 
-Cambiala para entornos reales. Si cambias o regeneras la llave GPG local, resetea la base demo y vuelve a ejecutar seed para que los certificados firmados sean verificables con la llave actual.
+Cámbiala para entornos reales. Si cambias o regeneras la llave GPG local, resetea la base demo y vuelve a ejecutar seed para que los certificados firmados sean verificables con la llave actual.
 
 Health check y fingerprint:
 
@@ -78,7 +86,7 @@ curl http://127.0.0.1:8001/health
 curl -H "x-signing-token: dev-internal-token" http://127.0.0.1:8001/fingerprint
 ```
 
-Tambien puede ejecutarse con Docker:
+También puede ejecutarse con Docker:
 
 ```bash
 docker compose up signing
@@ -106,46 +114,50 @@ Abre `http://localhost:3000`.
 - LECTOR: `lector2@pasitos.local` / `pasitos-lector-2`
 - LECTOR: `lector3@pasitos.local` / `pasitos-lector-3`
 
-Estos usuarios son solo para desarrollo local/demo. Las passwords no se guardan en texto plano; el seed usa hashes `scrypt`.
+Estos usuarios son solo para desarrollo local/demo. Las contraseñas no se guardan en texto plano; el seed usa hashes `scrypt`.
 
 ## Consultar usuarios existentes
 
 La forma recomendada desde la app es entrar como ADMIN y abrir `/dashboard/users`.
 
-Tambien puedes usar Prisma Studio:
+También puedes usar Prisma Studio:
 
 ```bash
 pnpm --filter web db:studio
 ```
 
-Abre el modelo `User` para consultar usuarios, roles, estado activo y fecha de creacion. Para mas opciones consulta `docs/users.md`.
+Abre el modelo `User` para consultar usuarios, roles, estado activo y fecha de creación. Para más opciones consulta `docs/users.md`.
 
-## Flujo de prueba rapido
+## Flujo de prueba rápido
 
 1. Entra como STAFF y emite un certificado.
-2. Abre la liga publica de verificacion.
+2. Abre la liga pública de verificación.
 3. Entra como ADMIN y firma el certificado pendiente.
-4. En `/verify/[id]`, revisa la tarjeta principal y abre `Mas informacion tecnica y criptografica`.
-5. Usa `Ver PDF` para abrirlo inline y `Descargar PDF` para forzar descarga.
-6. Sube un expediente dentro de una subcarpeta y abre preview.
+4. En `/verify/[id]`, revisa la tarjeta principal y abre `Más información técnica y criptográfica`.
+5. Usa `Ver PDF` para abrirlo inline. En la plataforma interna, usa `Descargar PDF` para forzar descarga.
+6. Sube un expediente dentro de una subcarpeta y abre vista previa.
 7. Entra como LECTOR para comprobar que solo ve metadatos.
-8. Entra como ADMIN y revisa Analitica y Auditoria.
-9. Abre `/aviso-de-privacidad`.
+8. Entra como ADMIN y revisa Analítica y Auditoría.
+9. Abre `/dashboard/analytics?amount=30&unit=days` y luego prueba meses/años.
+10. Cambia el rol de un usuario demo desde `/dashboard/users`.
+11. Abre `/aviso-de-privacidad`.
 
-Si la verificacion publica muestra "firma no verificable", confirma que `services/signing` este corriendo, que `SIGNING_SERVICE_URL` apunte al puerto correcto y que `SIGNING_SERVICE_TOKEN` coincida entre la app web y el servicio.
+Si la verificación pública muestra "firma no verificable", confirma que `services/signing` esté corriendo, que `SIGNING_SERVICE_URL` apunte al puerto correcto y que `SIGNING_SERVICE_TOKEN` coincida entre la app web y el servicio.
 
 ## Diagnosticar certificados
 
 Para revisar la evidencia GPG de un certificado:
 
 ```bash
-pnpm --filter web verify:certificate cert_demo_vigente_ana
+pnpm --filter web verify:certificate <folio-de-16-caracteres>
 ```
 
-El script muestra estado, `signedAt`, firmante, hash persistido del payload, hash recalculado, existencia de firma, fingerprint y resultado de GPG. Smoke test demo:
+El script muestra estado, `signedAt`, firmante, hash persistido del payload, hash recalculado, existencia de firma, fingerprint y resultado de GPG. Los folios nuevos tienen 16 caracteres alfanuméricos y no usan el prefijo `cert_`.
+
+Smoke test demo:
 
 ```bash
 pnpm --filter web smoke:signing
 ```
 
-El smoke usa las mismas funciones que la UI: crea un certificado como ADMIN con firma inmediata, crea otro como STAFF, lo firma como ADMIN y verifica ambos con GPG. Requiere que el servicio de firma este activo y limpia los certificados creados al terminar.
+El smoke usa las mismas funciones que la UI: crea un certificado como ADMIN con firma inmediata, crea otro como STAFF, lo firma como ADMIN y verifica ambos con GPG. Requiere que el servicio de firma esté activo y limpia los certificados creados al terminar.

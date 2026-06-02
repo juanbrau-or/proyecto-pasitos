@@ -4,29 +4,29 @@
 
 El proyecto es un monorepo simple:
 
-- `apps/web`: aplicacion Next.js con Prisma.
+- `apps/web`: aplicación Next.js con Prisma.
 - `services/signing`: servicio FastAPI para firma GPG usando `python-gnupg`.
 - `storage/private`: almacenamiento local privado demo para PDFs y archivos cifrados.
-- `docs`: documentacion funcional, tecnica y de seguridad.
+- `docs`: documentación funcional, técnica y de seguridad.
 
-## Aplicacion web
+## Aplicación web
 
 La app web implementa:
 
-- autenticacion con cookie HTTP-only firmada con HMAC;
+- autenticación con cookie HTTP-only firmada con HMAC;
 - RBAC centralizado;
 - server actions para mutaciones;
 - rutas API para descargas y previews autorizados;
 - Prisma como capa de persistencia;
-- generacion de PDFs con `pdf-lib`;
-- QR de verificacion con `qrcode`;
+- generación de PDFs con `pdf-lib`;
+- QR de verificación con `qrcode`;
 - cifrado AES-256-GCM para expedientes;
 - explorador de expedientes con carpetas anidadas;
-- parsing CSV local para emision masiva;
-- graficas con `recharts`;
-- aviso publico de privacidad.
+- parsing CSV local para emisión masiva;
+- gráficas con `recharts`;
+- aviso público de privacidad.
 
-El modulo de documentos/firma institucional separado fue eliminado. No se elimina el servicio de firma porque certificados lo usan.
+El módulo de documentos/firma institucional separado fue eliminado. No se elimina el servicio de firma porque certificados lo usan.
 
 ## Servicio de firma
 
@@ -49,20 +49,26 @@ El servicio firma bytes UTF-8 exactos en modo detached. Usa `--pinentry-mode loo
 - `grade`, `result`, `issueDate`, `expiresAt`;
 - evidencia GPG: `canonicalPayload`, `canonicalPayloadHash`, `signature`, `signatureAlgorithm`, `signingKeyId`, `signedByUserId`, `signedAt`.
 
-`studentName` se conserva como nombre completo para listados, verificacion y compatibilidad.
+`studentName` se conserva como nombre completo para listados, verificación y compatibilidad.
 
-El payload canonico es version `certificate-v2`. Incluye el registro interno completo y se persiste como string exacto firmado. La verificacion criptografica usa ese string persistido, no reconstruye el payload como fuente principal.
+Los folios nuevos se generan con `generateCertificateId()`: 16 caracteres alfanuméricos, sin guiones bajos y sin prefijo `cert_`. La función verifica colisión contra la base antes de crear el certificado.
+
+El payload canónico es versión `certificate-v2`. Incluye el registro interno completo y se persiste como string exacto firmado. La verificación criptográfica usa ese string persistido, no reconstruye el payload como fuente principal.
+
+La generación de PDF usa helpers de ajuste de texto para envolver, reducir tamaño y truncar con puntos suspensivos cuando un bloque excede el ancho disponible.
 
 ## Expedientes
 
-`SecureFolder` tiene relacion autorreferencial:
+`SecureFolder` tiene relación autorreferencial:
 
 - `parentId`;
 - `parent`;
 - `children`.
 
-La carpeta `folder_general` funciona como raiz visual `Inicio`. Las carpetas usan soft delete; la eliminacion solo se permite si no contienen archivos activos ni subcarpetas activas. `SecureFile.folderId` apunta a la carpeta actual del archivo.
+La carpeta `folder_general` funciona como raíz visual `Inicio`. Las carpetas usan soft delete; la eliminación solo se permite si no contienen archivos activos ni subcarpetas activas. `SecureFile.folderId` apunta a la carpeta actual del archivo.
 
-## Analitica y auditoria
+## Analítica y auditoría
 
-La analitica prepara agregados en servidor y envia datos no sensibles a componentes cliente de Recharts. La auditoria sigue visible solo para ADMIN y separa graficas agregadas del detalle completo, que inicia colapsado.
+La analítica prepara agregados en servidor y envía datos no sensibles a componentes cliente de Recharts. El filtro de periodo recibe cantidad y unidad (`days`, `months`, `years`) desde query params.
+
+Las gráficas usan leyendas humanas para estados, resultados, acciones, recursos y roles. La auditoría sigue visible solo para ADMIN y separa gráficas agregadas del detalle completo, que inicia colapsado.

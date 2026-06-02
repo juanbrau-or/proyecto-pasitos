@@ -9,33 +9,33 @@ Si `/verify/[id]` muestra que la firma no es verificable, revisa:
 3. `GNUPGHOME` o `GPG_HOME` debe apuntar al mismo keyring usado al firmar.
 4. El certificado debe tener `canonicalPayload`, `canonicalPayloadHash` y `signature`.
 
-Comandos utiles:
+Comandos útiles:
 
 ```bash
 curl http://127.0.0.1:8001/health
 curl -H "x-signing-token: dev-internal-token" http://127.0.0.1:8001/fingerprint
-pnpm --filter web verify:certificate cert_demo_vigente_ana
+pnpm --filter web verify:certificate <folio-de-16-caracteres>
 ```
 
-## Firma invalida
+## Firma inválida
 
-Una firma invalida significa que GPG pudo verificar, pero la firma no corresponde al `canonicalPayload` persistido. Ese certificado no debe considerarse valido.
+Una firma inválida significa que GPG pudo verificar, pero la firma no corresponde al `canonicalPayload` persistido. Ese certificado no debe considerarse válido.
 
 No confundas este caso con:
 
-- certificado vencido: la firma puede ser valida aunque la vigencia haya terminado;
-- certificado pendiente: todavia no tiene firma institucional;
-- certificado revocado: la firma original puede existir, pero el estado administrativo ya no es valido;
-- servicio GPG caido: la firma no pudo verificarse en vivo.
+- certificado vencido: la firma puede ser válida aunque la vigencia haya terminado;
+- certificado pendiente: todavía no tiene firma institucional;
+- certificado revocado: la firma original puede existir, pero el estado administrativo ya no es válido;
+- servicio GPG caído: la firma no pudo verificarse en vivo.
 
-Si el error aparece al crear un certificado como ADMIN y el log dice `signature bad`, revisa el diagnostico que acompana a la excepcion:
+Si el error aparece al crear un certificado como ADMIN y el log dice `signature bad`, revisa el diagnóstico que acompaña a la excepción:
 
 - `mode` debe ser `detached`;
-- `payloadHash` debe coincidir entre firma, verificacion y hash local;
-- `payloadBytes` debe coincidir entre firma, verificacion y longitud local;
+- `payloadHash` debe coincidir entre firma, verificación y hash local;
+- `payloadBytes` debe coincidir entre firma, verificación y longitud local;
 - el fingerprint debe corresponder a la llave del `GNUPGHOME` activo.
 
-Reinicia el servicio de firma despues de cambiar `services/signing/app/main.py`, porque la app web puede seguir hablando con una instancia vieja. Ejecuta:
+Reinicia el servicio de firma después de cambiar `services/signing/app/main.py`, porque la app web puede seguir hablando con una instancia vieja. Ejecuta:
 
 ```bash
 pnpm --filter web smoke:signing
@@ -45,7 +45,7 @@ Ese smoke reproduce el flujo de UI: firma inmediata de ADMIN, certificado pendie
 
 ## Certificado heredado sin payload
 
-Si un certificado `SIGNED` no tiene `canonicalPayload`, fue creado antes de la evidencia criptografica persistida o la base local esta desactualizada. En desarrollo, regenera datos:
+Si un certificado `SIGNED` no tiene `canonicalPayload`, fue creado antes de la evidencia criptográfica persistida o la base local está desactualizada. En desarrollo, regenera datos:
 
 ```bash
 pnpm --filter web db:generate
@@ -62,9 +62,19 @@ pnpm --filter web db:seed
 
 No ejecutes reset destructivo contra datos que necesites conservar.
 
+## Folios antiguos `cert_`
+
+Los certificados nuevos usan folios alfanuméricos de 16 caracteres. Si una base local vieja conserva folios `cert_`, regenera la base demo:
+
+```bash
+rm -f apps/web/prisma/dev.db apps/web/prisma/dev.db-journal
+pnpm --filter web db:push
+pnpm --filter web db:seed
+```
+
 ## Llave GPG demo
 
-La llave demo vive en `services/signing/data/gnupg` al ejecutar el servicio localmente desde `services/signing`, o en el volumen Docker `signing-data`. Si borras ese directorio o volumen, el servicio generara otra llave y las firmas antiguas dejaran de verificarse con esa instancia.
+La llave demo vive en `services/signing/data/gnupg` al ejecutar el servicio localmente desde `services/signing`, o en el volumen Docker `signing-data`. Si borras ese directorio o volumen, el servicio generará otra llave y las firmas antiguas dejarán de verificarse con esa instancia.
 
 La passphrase demo default esperada por el servicio es:
 
@@ -72,7 +82,7 @@ La passphrase demo default esperada por el servicio es:
 pasitos-dev-gpg-passphrase-change-me
 ```
 
-Si GPG devuelve `GPG detached signing failed` al firmar, revisa que el servicio este usando la misma passphrase con la que se genero el keyring. El servicio usa `--pinentry-mode loopback` para firma no interactiva.
+Si GPG devuelve `GPG detached signing failed` al firmar, revisa que el servicio esté usando la misma passphrase con la que se generó el keyring. El servicio usa `--pinentry-mode loopback` para firma no interactiva.
 
 Si cambias passphrase, fingerprint, `GNUPGHOME` o regeneras la llave demo, resetea la base local:
 
@@ -89,14 +99,14 @@ pnpm --filter web smoke:signing
 
 ## Documentos retirados
 
-La ruta `/dashboard/documents` y el modelo `Document` fueron eliminados. Si una base local vieja tiene tabla `documents`, el primer `db:push` puede pedir aceptar perdida de datos. En desarrollo local puedes ejecutar:
+La ruta `/dashboard/documents` y el modelo `Document` fueron eliminados. Si una base local vieja tiene tabla `documents`, el primer `db:push` puede pedir aceptar pérdida de datos. En desarrollo local puedes ejecutar:
 
 ```bash
 pnpm --filter web exec prisma db push --accept-data-loss
 ```
 
-Despues de eso el comando normal `pnpm --filter web db:push` debe pasar.
+Después de eso el comando normal `pnpm --filter web db:push` debe pasar.
 
 ## Duplicados de certificados
 
-Si al crear un certificado aparece el aviso de duplicado, busca un certificado `SIGNED` vigente o `PENDING_SIGNATURE` con la misma CURP y curso. Para corregir datos, primero revoca o rechaza el certificado anterior. Certificados vencidos, revocados, rechazados o eliminados no bloquean una nueva emision.
+Si al crear un certificado aparece el aviso de duplicado, busca un certificado `SIGNED` vigente o `PENDING_SIGNATURE` con la misma CURP y curso. Para corregir datos, primero revoca o rechaza el certificado anterior. Certificados vencidos, revocados, rechazados o eliminados no bloquean una nueva emisión.

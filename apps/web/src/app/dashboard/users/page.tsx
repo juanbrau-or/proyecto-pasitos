@@ -1,5 +1,5 @@
 import { Power, UserPlus } from "lucide-react";
-import { createUserAction, setUserActiveAction } from "@/app/actions/users";
+import { createUserAction, setUserActiveAction, updateUserRoleAction } from "@/app/actions/users";
 import { StatusPill } from "@/components/ui/status-pill";
 import { requirePagePermission } from "@/lib/auth";
 import { prisma } from "@/lib/db/prisma";
@@ -8,19 +8,16 @@ import { isRole, roleLabels, type Role } from "@/lib/rbac";
 
 const errorMessages: Record<string, string> = {
   "missing-fields": "Completa todos los campos obligatorios.",
-  "invalid-email": "El correo no tiene un formato valido.",
-  "invalid-role": "Selecciona un rol interno valido.",
-  "password-short": "La password temporal debe tener al menos 8 caracteres.",
-  "password-mismatch": "La confirmacion de password no coincide.",
+  "invalid-email": "El correo no tiene un formato válido.",
+  "invalid-role": "Selecciona un rol interno válido.",
+  "password-short": "La contraseña temporal debe tener al menos 8 caracteres.",
+  "password-mismatch": "La confirmación de contraseña no coincide.",
   "duplicate-email": "Ya existe un usuario con ese correo.",
   "not-found": "El usuario seleccionado no existe.",
   "self-disable": "No puedes desactivar tu propio usuario.",
-  "last-admin": "Debe quedar al menos un ADMIN activo.",
+  "last-admin": "Debe quedar al menos un administrador activo.",
+  "role-confirmation": "Confirma el cambio de rol antes de guardarlo.",
 };
-
-function labelForRole(role: string): string {
-  return isRole(role) ? roleLabels[role] : role;
-}
 
 export default async function UsersPage({
   searchParams,
@@ -53,9 +50,9 @@ export default async function UsersPage({
     <>
       <header className="page-header">
         <div>
-          <p className="eyebrow">Administracion</p>
+          <p className="eyebrow">Administración</p>
           <h1 className="page-title">Usuarios</h1>
-          <p className="page-description">Solo ADMIN puede crear usuarios internos, asignar roles y activar o desactivar accesos.</p>
+          <p className="page-description">Administra cuentas internas, roles y accesos.</p>
         </div>
       </header>
 
@@ -63,7 +60,7 @@ export default async function UsersPage({
       {params.updated ? <div className="notice">Estado de usuario actualizado: <span className="hash">{params.updated}</span></div> : null}
       {params.error ? (
         <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c" }}>
-          {errorMessages[params.error] ?? "No se pudo completar la operacion."}
+          {errorMessages[params.error] ?? "No se pudo completar la operación."}
         </div>
       ) : null}
 
@@ -97,18 +94,18 @@ export default async function UsersPage({
             <div className="field">
               <label htmlFor="role">Rol</label>
               <select id="role" name="role" required defaultValue="STAFF">
-                <option value="ADMIN">ADMIN</option>
-                <option value="STAFF">STAFF</option>
-                <option value="LECTOR">LECTOR</option>
+                <option value="ADMIN">{roleLabels.ADMIN}</option>
+                <option value="STAFF">{roleLabels.STAFF}</option>
+                <option value="LECTOR">{roleLabels.LECTOR}</option>
               </select>
             </div>
             <div className="grid grid-2">
               <div className="field">
-                <label htmlFor="password">Password temporal</label>
+                <label htmlFor="password">Contraseña temporal</label>
                 <input id="password" name="password" type="password" minLength={8} required autoComplete="new-password" />
               </div>
               <div className="field">
-                <label htmlFor="confirmPassword">Confirmar password</label>
+                <label htmlFor="confirmPassword">Confirmar contraseña</label>
                 <input id="confirmPassword" name="confirmPassword" type="password" minLength={8} required autoComplete="new-password" />
               </div>
             </div>
@@ -122,9 +119,9 @@ export default async function UsersPage({
         <div className="card">
           <h2 className="section-title">Reglas aplicadas</h2>
           <div className="grid">
-            <p>El correo se normaliza a lowercase y no se permiten duplicados.</p>
-            <p>La password temporal se guarda hasheada con el mecanismo actual del sistema.</p>
-            <p>STAFF y LECTOR no ven esta seccion y las acciones server-side vuelven a validar rol ADMIN.</p>
+            <p>El correo se normaliza en minúsculas y no se permiten duplicados.</p>
+            <p>La contraseña temporal se guarda con hash.</p>
+            <p>Los cambios de rol y estado quedan registrados en auditoría.</p>
           </div>
         </div>
       </section>
@@ -138,8 +135,8 @@ export default async function UsersPage({
                 <th>Usuario</th>
                 <th>Rol</th>
                 <th>Estado</th>
-                <th>Creacion</th>
-                <th>Actualizacion</th>
+                <th>Creación</th>
+                <th>Actualización</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -153,7 +150,23 @@ export default async function UsersPage({
                     <br />
                     <span className="hash">{user.id}</span>
                   </td>
-                  <td>{labelForRole(user.role)}</td>
+                  <td>
+                    <form action={updateUserRoleAction} className="form-grid role-update-form">
+                      <input type="hidden" name="userId" value={user.id} />
+                      <div className="field">
+                        <label htmlFor={`role-${user.id}`}>Rol</label>
+                        <select id={`role-${user.id}`} name="role" defaultValue={user.role}>
+                          <option value="ADMIN">{roleLabels.ADMIN}</option>
+                          <option value="STAFF">{roleLabels.STAFF}</option>
+                          <option value="LECTOR">{roleLabels.LECTOR}</option>
+                        </select>
+                      </div>
+                      <label className="button-row" style={{ justifyContent: "flex-start" }}>
+                        <input type="checkbox" name="confirmRoleChange" required /> Confirmo el cambio
+                      </label>
+                      <button className="outline-button" type="submit">Actualizar rol</button>
+                    </form>
+                  </td>
                   <td><StatusPill value={user.active ? "ACTIVE" : "INACTIVE"}>{user.active ? "Activo" : "Inactivo"}</StatusPill></td>
                   <td>{formatDateTime(user.createdAt)}</td>
                   <td>{formatDateTime(user.updatedAt)}</td>

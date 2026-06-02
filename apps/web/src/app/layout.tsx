@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Pasitos Plataforma Interna",
-  description: "Certificados, firma digital, expedientes cifrados y auditoria para Pasitos.",
+  description: "Certificados, firma digital, expedientes cifrados y auditoría para Pasitos.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

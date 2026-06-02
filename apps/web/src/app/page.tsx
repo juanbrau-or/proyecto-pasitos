@@ -16,8 +16,8 @@ export default function HomePage() {
         </div>
 
         <div>
-          <p className="eyebrow">Certificados y administracion segura</p>
-          <h1 className="page-title">Consulta publica e ingreso interno</h1>
+          <p className="eyebrow">Certificados y administración segura</p>
+          <h1 className="page-title">Consulta pública e ingreso interno</h1>
           <p className="page-description">
             Entra al sistema administrativo o verifica un certificado digital con su identificador.
           </p>
@@ -30,7 +30,7 @@ export default function HomePage() {
           <div>
             <h2 className="section-title">Ingresar al sistema</h2>
             <p className="page-description">
-              Acceso para ADMIN, STAFF y LECTOR con permisos internos segun rol.
+              Acceso para cuentas internas con permisos según rol.
             </p>
           </div>
           <Link className="button" href="/login">
@@ -43,13 +43,13 @@ export default function HomePage() {
           <div>
             <h2 className="section-title">Verificar certificado</h2>
             <p className="page-description">
-              Revisa el estado, la huella criptografica y la firma institucional de un certificado.
+              Revisa el estado y la firma institucional de un certificado.
             </p>
           </div>
           <form className="form-grid" method="get" action="/verify">
             <div className="field">
               <label htmlFor="id">ID del certificado</label>
-              <input id="id" name="id" required placeholder="cert_..." />
+              <input id="id" name="id" required placeholder="A7K9M2Q8X4P6Z2RT" />
             </div>
             <button className="secondary-button" type="submit">
               <Search size={17} /> Verificar certificado

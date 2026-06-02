@@ -1,28 +1,49 @@
 import { prisma } from "@/lib/db/prisma";
 import { certificateStatus } from "@/lib/certificates";
-import { resultLabel } from "@/lib/certificate-batch";
+import { formatAuditAction, formatAuditStatus, formatCertificateStatus, formatResourceType, formatResult } from "@/lib/format";
 
-export type PeriodKey = "1m" | "3m" | "6m" | "1y" | "all";
+export type PeriodUnit = "days" | "months" | "years";
 
-export const periodOptions: Array<{ value: PeriodKey; label: string }> = [
-  { value: "1m", label: "Ultimo mes" },
-  { value: "3m", label: "Ultimos 3 meses" },
-  { value: "6m", label: "Ultimos 6 meses" },
-  { value: "1y", label: "Ultimo ano" },
-  { value: "all", label: "Todo" },
-];
-
-export function normalizePeriod(value: string | undefined): PeriodKey {
-  return periodOptions.some((option) => option.value === value) ? (value as PeriodKey) : "3m";
+export interface FlexiblePeriod {
+  amount: number;
+  unit: PeriodUnit;
 }
 
-export function periodStart(period: PeriodKey): Date | null {
-  if (period === "all") return null;
+export const periodUnitOptions: Array<{ value: PeriodUnit; label: string }> = [
+  { value: "days", label: "días" },
+  { value: "months", label: "meses" },
+  { value: "years", label: "años" },
+];
+
+export function normalizeFlexiblePeriod(input: { amount?: string; unit?: string; period?: string }): FlexiblePeriod {
+  if (!input.amount && input.period) {
+    const legacy = {
+      "1m": { amount: 1, unit: "months" },
+      "3m": { amount: 3, unit: "months" },
+      "6m": { amount: 6, unit: "months" },
+      "1y": { amount: 1, unit: "years" },
+    }[input.period] as FlexiblePeriod | undefined;
+    if (legacy) return legacy;
+  }
+
+  const amount = Number(input.amount);
+  const unit = periodUnitOptions.some((option) => option.value === input.unit) ? (input.unit as PeriodUnit) : "months";
+  if (!Number.isInteger(amount) || amount <= 0) return { amount: 12, unit: "months" };
+  return { amount, unit };
+}
+
+export function periodStart(period: FlexiblePeriod): Date {
   const date = new Date();
   date.setUTCHours(0, 0, 0, 0);
-  const months = { "1m": 1, "3m": 3, "6m": 6, "1y": 12 }[period];
-  date.setUTCMonth(date.getUTCMonth() - months);
+  if (period.unit === "days") date.setUTCDate(date.getUTCDate() - period.amount);
+  if (period.unit === "months") date.setUTCMonth(date.getUTCMonth() - period.amount);
+  if (period.unit === "years") date.setUTCFullYear(date.getUTCFullYear() - period.amount);
   return date;
+}
+
+export function periodLabel(period: FlexiblePeriod): string {
+  const unitLabel = periodUnitOptions.find((option) => option.value === period.unit)?.label ?? "meses";
+  return `Últimos ${period.amount} ${unitLabel}`;
 }
 
 function monthKey(date: Date): string {
@@ -38,6 +59,14 @@ function mapToRows(map: Map<string, number>, limit?: number) {
     .map(([name, value]) => ({ name, value }))
     .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
   return typeof limit === "number" ? rows.slice(0, limit) : rows;
+}
+
+function groupedTopRows(map: Map<string, number>, limit: number) {
+  const rows = mapToRows(map);
+  if (rows.length <= limit) return rows;
+  const visible = rows.slice(0, limit);
+  const otherTotal = rows.slice(limit).reduce((sum, row) => sum + row.value, 0);
+  return otherTotal > 0 ? [...visible, { name: "Otros", value: otherTotal }] : visible;
 }
 
 export async function getDashboardMetrics() {
@@ -63,12 +92,12 @@ export async function getDashboardMetrics() {
   };
 }
 
-export async function getAnalyticsData(period: PeriodKey) {
+export async function getAnalyticsData(period: FlexiblePeriod) {
   const start = periodStart(period);
   const certificates = await prisma.certificate.findMany({
     where: {
       deletedAt: null,
-      ...(start ? { createdAt: { gte: start } } : {}),
+      issueDate: { gte: start },
     },
     select: {
       status: true,
@@ -89,6 +118,7 @@ export async function getAnalyticsData(period: PeriodKey) {
   const statusMap = new Map<string, number>();
   const courseMap = new Map<string, number>();
   const resultMap = new Map<string, number>();
+  const courseResultMap = new Map<string, { course: string; acreditados: number; noAcreditados: number; pendientes: number; total: number }>();
   const gradeMap = new Map<string, number>([
     ["0-59", 0],
     ["60-69", 0],
@@ -99,9 +129,21 @@ export async function getAnalyticsData(period: PeriodKey) {
   const monthMap = new Map<string, { name: string; emitidos: number; firmados: number }>();
 
   for (const certificate of certificates) {
-    increment(statusMap, certificateStatus(certificate));
+    increment(statusMap, formatCertificateStatus(certificateStatus(certificate)));
     increment(courseMap, certificate.course);
-    increment(resultMap, resultLabel(certificate.result));
+    increment(resultMap, formatResult(certificate.result));
+    const courseResult = courseResultMap.get(certificate.course) ?? {
+      course: certificate.course,
+      acreditados: 0,
+      noAcreditados: 0,
+      pendientes: 0,
+      total: 0,
+    };
+    courseResult.total += 1;
+    if (certificate.result === "ACREDITADO") courseResult.acreditados += 1;
+    else if (certificate.result === "NO_ACREDITADO") courseResult.noAcreditados += 1;
+    else courseResult.pendientes += 1;
+    courseResultMap.set(certificate.course, courseResult);
     const grade = Number(certificate.grade);
     if (grade < 60) increment(gradeMap, "0-59");
     else if (grade < 70) increment(gradeMap, "60-69");
@@ -133,18 +175,28 @@ export async function getAnalyticsData(period: PeriodKey) {
           : 0,
     },
     statusRows: mapToRows(statusMap),
-    courseRows: mapToRows(courseMap, 8),
+    courseRows: groupedTopRows(courseMap, 8),
+    courseRankingRows: mapToRows(courseMap, 10),
+    courseResultRows: [...courseResultMap.values()]
+      .sort((a, b) => b.total - a.total || a.course.localeCompare(b.course))
+      .slice(0, 8)
+      .map((row) => ({
+        name: row.course,
+        acreditados: row.acreditados,
+        "no acreditados": row.noAcreditados,
+        pendientes: row.pendientes,
+      })),
     resultRows: mapToRows(resultMap),
     gradeRows: [...gradeMap.entries()].map(([name, value]) => ({ name, value })),
     timeRows: [...monthMap.values()].sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
-export async function getAuditAnalyticsData(period: PeriodKey, filters?: { status?: string; action?: string; resourceType?: string }) {
+export async function getAuditAnalyticsData(period: FlexiblePeriod, filters?: { status?: string; action?: string; resourceType?: string }) {
   const start = periodStart(period);
   const logs = await prisma.auditLog.findMany({
     where: {
-      ...(start ? { timestamp: { gte: start } } : {}),
+      timestamp: { gte: start },
       ...(filters?.status ? { status: filters.status } : {}),
       ...(filters?.action ? { action: filters.action } : {}),
       ...(filters?.resourceType ? { resourceType: filters.resourceType } : {}),
@@ -159,9 +211,9 @@ export async function getAuditAnalyticsData(period: PeriodKey, filters?: { statu
   const timeMap = new Map<string, number>();
 
   for (const log of logs) {
-    increment(statusMap, log.status);
-    increment(actionMap, log.action);
-    increment(resourceMap, log.resourceType);
+    increment(statusMap, formatAuditStatus(log.status));
+    increment(actionMap, formatAuditAction(log.action));
+    increment(resourceMap, formatResourceType(log.resourceType));
     increment(timeMap, monthKey(log.timestamp));
   }
 

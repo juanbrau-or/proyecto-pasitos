@@ -25,7 +25,7 @@ export async function uploadSecureFileAction(formData: FormData) {
   const actor = await requirePermission("UPLOAD_FILE", { resourceType: "secure_file" });
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    throw new Error("Archivo invalido.");
+    throw new Error("Archivo inválido.");
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
@@ -81,7 +81,7 @@ export async function moveSecureFolderAction(formData: FormData) {
 
 export async function deleteSecureFolderAction(formData: FormData) {
   const folderId = String(formData.get("folderId") ?? "");
-  if (formData.get("confirmDeleteFolder") !== "on") throw new Error("Confirma la eliminacion de la carpeta.");
+  if (formData.get("confirmDeleteFolder") !== "on") throw new Error("Confirma la eliminación de la carpeta.");
   const actor = await requirePermission("DELETE_FOLDER", { resourceType: "secure_folder", resourceId: folderId });
   await deleteSecureFolder(folderId, actor);
 
@@ -100,7 +100,7 @@ export async function moveSecureFileAction(formData: FormData) {
 
 export async function deleteSecureFileAction(formData: FormData) {
   const fileId = String(formData.get("fileId") ?? "");
-  if (formData.get("confirmDelete") !== "on") throw new Error("Confirma la eliminacion del expediente.");
+  if (formData.get("confirmDelete") !== "on") throw new Error("Confirma la eliminación del expediente.");
   const actor = await requirePermission("DELETE_SECURE_FILE", { resourceType: "secure_file", resourceId: fileId });
   await deleteSecureFile(fileId, String(formData.get("deleteReason") ?? ""), actor);
 

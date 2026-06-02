@@ -56,7 +56,7 @@ function fileTypeWhere(type: string | undefined) {
 function fileTypeLabel(type: string | undefined): string {
   return {
     pdf: "PDF",
-    image: "Imagenes",
+    image: "Imágenes",
     text: "Texto",
     other: "Otros",
     all: "Todos",
@@ -164,7 +164,7 @@ export default async function FilesPage({
         <div>
           <p className="eyebrow">Expedientes seguros</p>
           <h1 className="page-title">Explorador de archivos</h1>
-          <p className="page-description">Navega carpetas anidadas, sube expedientes cifrados y recupera contenido solo con permisos autorizados.</p>
+          <p className="page-description">Organiza expedientes cifrados en carpetas y consulta sus metadatos.</p>
         </div>
       </header>
 
@@ -172,11 +172,55 @@ export default async function FilesPage({
       {params.folderCreated ? <div className="notice">Carpeta creada correctamente.</div> : null}
       {params.folderRenamed ? <div className="notice">Carpeta renombrada correctamente.</div> : null}
       {params.folderMoved ? <div className="notice">Carpeta movida correctamente.</div> : null}
-      {params.folderDeleted ? <div className="notice">Carpeta vacia eliminada correctamente.</div> : null}
+      {params.folderDeleted ? <div className="notice">Carpeta vacía eliminada correctamente.</div> : null}
       {params.moved ? <div className="notice">Expediente movido de carpeta.</div> : null}
       {params.deleted ? <div className="notice">Expediente eliminado de los listados activos.</div> : null}
 
       <section className="explorer-shell">
+        <div className="explorer-actions">
+          {canCreateFolder ? (
+            <details>
+              <summary className="button"><FolderPlus size={17} /> Nueva carpeta</summary>
+              <form action={createSecureFolderAction} className="form-grid inline-panel">
+                <input type="hidden" name="currentFolderId" value={currentFolderId} />
+                <div className="field">
+                  <label htmlFor="folderName">Nombre</label>
+                  <input id="folderName" name="name" required />
+                </div>
+                <div className="field">
+                  <label htmlFor="folderDescription">Descripción</label>
+                  <textarea id="folderDescription" name="description" />
+                </div>
+                <button className="secondary-button" type="submit"><FolderPlus size={17} /> Crear</button>
+              </form>
+            </details>
+          ) : null}
+
+          {canUpload ? (
+            <details>
+              <summary className="button"><Upload size={17} /> Subir archivo</summary>
+              <form action={uploadSecureFileAction} className="form-grid inline-panel">
+                <input type="hidden" name="folderId" value={currentFolderId} />
+                <div className="field">
+                  <label htmlFor="subjectName">Persona o asunto</label>
+                  <input id="subjectName" name="subjectName" required />
+                </div>
+                <div className="field">
+                  <label htmlFor="description">Descripción</label>
+                  <textarea id="description" name="description" />
+                </div>
+                <div className="field">
+                  <label htmlFor="file">Archivo</label>
+                  <input id="file" name="file" type="file" required />
+                </div>
+                <button className="secondary-button" type="submit"><Upload size={17} /> Cifrar y subir</button>
+              </form>
+            </details>
+          ) : null}
+
+          <span className="selection-count">{folders.length} carpetas, {files.length} archivos, filtro: {fileTypeLabel(type)}</span>
+        </div>
+
         <div className="explorer-topbar">
           <nav className="breadcrumb" aria-label="Ruta actual">
             {breadcrumb.map((folder, index) => (
@@ -203,7 +247,7 @@ export default async function FilesPage({
                 <label htmlFor="fileSearch">Buscar</label>
                 <div className="input-with-icon">
                   <Search size={16} />
-                  <input id="fileSearch" name="q" defaultValue={q} placeholder="Nombre, beneficiario o descripcion" />
+                  <input id="fileSearch" name="q" defaultValue={q} placeholder="Nombre, beneficiario o descripción" />
                 </div>
               </div>
               <div className="field">
@@ -211,7 +255,7 @@ export default async function FilesPage({
                 <select id="typeFilter" name="type" defaultValue={type}>
                   <option value="all">Todos</option>
                   <option value="pdf">PDF</option>
-                  <option value="image">Imagenes</option>
+                  <option value="image">Imágenes</option>
                   <option value="text">Texto</option>
                   <option value="other">Otros</option>
                 </select>
@@ -221,55 +265,11 @@ export default async function FilesPage({
           </div>
         </div>
 
-        <div className="explorer-actions">
-          {canCreateFolder ? (
-            <details>
-              <summary className="button"><FolderPlus size={17} /> Nueva carpeta</summary>
-              <form action={createSecureFolderAction} className="form-grid inline-panel">
-                <input type="hidden" name="currentFolderId" value={currentFolderId} />
-                <div className="field">
-                  <label htmlFor="folderName">Nombre</label>
-                  <input id="folderName" name="name" required />
-                </div>
-                <div className="field">
-                  <label htmlFor="folderDescription">Descripcion</label>
-                  <textarea id="folderDescription" name="description" />
-                </div>
-                <button className="secondary-button" type="submit"><FolderPlus size={17} /> Crear</button>
-              </form>
-            </details>
-          ) : null}
-
-          {canUpload ? (
-            <details>
-              <summary className="button"><Upload size={17} /> Subir archivo</summary>
-              <form action={uploadSecureFileAction} className="form-grid inline-panel">
-                <input type="hidden" name="folderId" value={currentFolderId} />
-                <div className="field">
-                  <label htmlFor="subjectName">Persona o asunto</label>
-                  <input id="subjectName" name="subjectName" required />
-                </div>
-                <div className="field">
-                  <label htmlFor="description">Descripcion</label>
-                  <textarea id="description" name="description" />
-                </div>
-                <div className="field">
-                  <label htmlFor="file">Archivo</label>
-                  <input id="file" name="file" type="file" required />
-                </div>
-                <button className="secondary-button" type="submit"><Upload size={17} /> Cifrar y subir</button>
-              </form>
-            </details>
-          ) : null}
-
-          <span className="selection-count">{folders.length} carpetas, {files.length} archivos, filtro: {fileTypeLabel(type)}</span>
-        </div>
-
         {previewFile && canPreview && canPreviewMime(previewFile.mimeType) ? (
           <section className="preview-panel">
             <div className="button-row" style={{ justifyContent: "space-between" }}>
-              <h2 className="section-title" style={{ margin: 0 }}>Preview autorizado</h2>
-              <Link className="outline-button" href={folderUrl(currentFolderId, q, type)}>Cerrar preview</Link>
+              <h2 className="section-title" style={{ margin: 0 }}>Vista previa autorizada</h2>
+              <Link className="outline-button" href={folderUrl(currentFolderId, q, type)}>Cerrar vista previa</Link>
             </div>
             <iframe className="preview-frame" src={`/api/secure-files/${previewFile.id}/preview`} title={`Preview ${previewFile.originalName}`} />
           </section>
@@ -277,7 +277,7 @@ export default async function FilesPage({
 
         <section className="explorer-section">
           <h2 className="section-title">Carpetas</h2>
-          {folders.length === 0 ? <p className="page-description">No hay subcarpetas en esta ubicacion.</p> : null}
+          {folders.length === 0 ? <p className="page-description">No hay subcarpetas en esta ubicación.</p> : null}
           <div className="file-grid">
             {folders.map((folder) => {
               const isEmpty = folder._count.files === 0 && folder._count.children === 0;
@@ -326,13 +326,13 @@ export default async function FilesPage({
                           <input type="hidden" name="folderId" value={folder.id} />
                           <input type="hidden" name="currentFolderId" value={currentFolderId} />
                           <label className="button-row" style={{ justifyContent: "flex-start" }}>
-                            <input type="checkbox" name="confirmDeleteFolder" required /> Confirmo eliminar carpeta vacia.
+                            <input type="checkbox" name="confirmDeleteFolder" required /> Confirmo eliminar la carpeta vacía.
                           </label>
                           <button className="danger-button" type="submit"><Trash2 size={15} /> Eliminar</button>
                         </form>
                       ) : null}
                       {canDeleteFolder && !isEmpty ? (
-                        <p className="page-description">Solo se eliminan carpetas vacias.</p>
+                        <p className="page-description">Solo se eliminan carpetas vacías.</p>
                       ) : null}
                     </details>
                   ) : null}
@@ -344,7 +344,7 @@ export default async function FilesPage({
 
         <section className="explorer-section">
           <h2 className="section-title">Archivos</h2>
-          {files.length === 0 ? <p className="page-description">No hay archivos que coincidan con la ubicacion y filtros actuales.</p> : null}
+          {files.length === 0 ? <p className="page-description">No hay archivos que coincidan con la ubicación y filtros actuales.</p> : null}
           <div className="table-wrap">
             <table className="data-table">
               <thead>
@@ -370,7 +370,7 @@ export default async function FilesPage({
                       </td>
                       <td>
                         <strong>{file.subjectName}</strong>
-                        <p className="page-description" style={{ margin: "4px 0 0" }}>{file.description ?? "Sin descripcion"}</p>
+                        <p className="page-description" style={{ margin: "4px 0 0" }}>{file.description ?? "Sin descripción"}</p>
                       </td>
                       <td>{file.mimeType}</td>
                       <td>{formatDateTime(file.createdAt)}</td>
@@ -380,7 +380,7 @@ export default async function FilesPage({
                         <div className="button-row">
                           {canPreview && canPreviewMime(file.mimeType) ? (
                             <Link className="secondary-button" href={`${folderUrl(currentFolderId, q, type)}&preview=${file.id}`}>
-                              <Eye size={15} /> Preview
+                              <Eye size={15} /> Vista previa
                             </Link>
                           ) : null}
                           {canDownload ? <Link className="button" href={`/api/secure-files/${file.id}/download`}><Download size={15} /> Descargar</Link> : null}

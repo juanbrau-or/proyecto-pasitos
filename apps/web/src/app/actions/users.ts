@@ -137,6 +137,93 @@ export async function createUserAction(formData: FormData) {
   redirectToUsers({ created: user.id });
 }
 
+export async function updateUserRoleAction(formData: FormData) {
+  const actor = await requirePermission("MANAGE_USERS", { resourceType: "user", detail: "Change user role" });
+  const userId = normalizeText(formData.get("userId"));
+  const role = normalizeText(formData.get("role"));
+  const confirmed = formData.get("confirmRoleChange") === "on";
+
+  if (!confirmed) {
+    await recordAudit({
+      actor,
+      action: "UPDATE_USER_ROLE",
+      resourceType: "user",
+      resourceId: userId || null,
+      status: "DENIED",
+      detail: "Role change not confirmed",
+    });
+    redirectToUsers({ error: "role-confirmation" });
+  }
+
+  if (!isAssignableRole(role)) {
+    await recordAudit({
+      actor,
+      action: "UPDATE_USER_ROLE",
+      resourceType: "user",
+      resourceId: userId || null,
+      status: "DENIED",
+      detail: `Invalid role assignment: ${role}`,
+    });
+    redirectToUsers({ error: "invalid-role" });
+  }
+
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, role: true, active: true },
+  });
+  if (!target) {
+    await recordAudit({
+      actor,
+      action: "UPDATE_USER_ROLE",
+      resourceType: "user",
+      resourceId: userId || null,
+      status: "ERROR",
+      detail: "User not found",
+    });
+    redirectToUsers({ error: "not-found" });
+  }
+
+  if (target.role === role) redirectToUsers({ updated: target.id });
+
+  if (target.active && target.role === "ADMIN" && role !== "ADMIN") {
+    const remainingAdmins = await prisma.user.count({
+      where: {
+        role: "ADMIN",
+        active: true,
+        id: { not: target.id },
+      },
+    });
+    if (remainingAdmins === 0) {
+      await recordAudit({
+        actor,
+        action: "UPDATE_USER_ROLE",
+        resourceType: "user",
+        resourceId: target.id,
+        status: "DENIED",
+        detail: "Attempted to remove the last active admin role",
+      });
+      redirectToUsers({ error: "last-admin" });
+    }
+  }
+
+  await prisma.user.update({
+    where: { id: target.id },
+    data: { role },
+  });
+
+  await recordAudit({
+    actor,
+    action: "UPDATE_USER_ROLE",
+    resourceType: "user",
+    resourceId: target.id,
+    status: "SUCCESS",
+    detail: `Changed ${target.email} from ${target.role} to ${role}`,
+  });
+
+  revalidatePath("/dashboard/users");
+  redirectToUsers({ updated: target.id });
+}
+
 export async function setUserActiveAction(formData: FormData) {
   const actor = await requirePermission("MANAGE_USERS", { resourceType: "user", detail: "Change user active status" });
   const userId = normalizeText(formData.get("userId"));

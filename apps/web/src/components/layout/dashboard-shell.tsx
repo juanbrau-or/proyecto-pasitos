@@ -26,7 +26,7 @@ export function DashboardShell({ user, children }: { user: CurrentUser; children
             <Link className="privacy-link" href="/aviso-de-privacidad">Aviso de privacidad</Link>
           </div>
           <form action={logoutAction}>
-            <button className="icon-button" type="submit" title="Cerrar sesion" aria-label="Cerrar sesion">
+            <button className="icon-button" type="submit" title="Cerrar sesión" aria-label="Cerrar sesión">
               <LogOut size={18} />
             </button>
           </form>

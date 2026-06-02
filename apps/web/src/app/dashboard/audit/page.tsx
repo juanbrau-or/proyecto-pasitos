@@ -57,7 +57,7 @@ export default async function AuditPage({
           <DonutChart data={analytics.statusRows} />
         </div>
         <div className="card chart-card">
-          <h2 className="section-title">Acciones a lo largo del tiempo</h2>
+          <h2 className="section-title">Actividad por mes</h2>
           <AuditTimeChart data={analytics.timeRows} />
         </div>
         <div className="card chart-card">

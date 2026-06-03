@@ -3,23 +3,37 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  BatchCertificateValidationError,
   deleteCertificate,
   DuplicateCertificateError,
   issueBatchCertificates,
   issueCertificate,
-  parseDateInput,
   rejectCertificate,
   revokeCertificate,
   signPendingCertificates,
 } from "@/lib/certificates";
 import { requirePermission } from "@/lib/auth";
-import { parseCertificateCsv, parseManualCertificateEntries, summarizeBatchErrors } from "@/lib/certificate-batch";
+import { parseCertificateCsv, parseManualCertificateEntries } from "@/lib/certificate-batch";
+
+export interface CertificateActionState {
+  message: string;
+  errors: string[];
+  warnings?: string[];
+}
 
 function isCsvFile(value: FormDataEntryValue | null): value is File {
   return typeof File !== "undefined" && value instanceof File && value.size > 0;
 }
 
-export async function issueCertificateAction(formData: FormData) {
+function errorState(message: string, errors: string[] = [message], warnings: string[] = []): CertificateActionState {
+  return { message, errors, warnings };
+}
+
+function formatBatchError(error: { row: number; message: string }): string {
+  return error.row > 0 ? `Fila ${error.row}: ${error.message}` : error.message;
+}
+
+export async function issueCertificateAction(_state: CertificateActionState, formData: FormData): Promise<CertificateActionState> {
   const actor = await requirePermission("ISSUE_CERTIFICATE", { resourceType: "certificate" });
   let certificate: Awaited<ReturnType<typeof issueCertificate>>;
   try {
@@ -27,54 +41,77 @@ export async function issueCertificateAction(formData: FormData) {
       {
         firstName: String(formData.get("firstName") ?? ""),
         lastName: String(formData.get("lastName") ?? ""),
-        birthDate: parseDateInput(formData.get("birthDate")),
+        birthDate: String(formData.get("birthDate") ?? ""),
         curp: String(formData.get("curp") ?? ""),
         email: String(formData.get("email") ?? ""),
         course: String(formData.get("course") ?? ""),
-        courseStartDate: parseDateInput(formData.get("courseStartDate")),
-        courseEndDate: parseDateInput(formData.get("courseEndDate")),
+        courseStartDate: String(formData.get("courseStartDate") ?? ""),
+        courseEndDate: null,
+        expiresAt: String(formData.get("expiresAt") ?? ""),
         grade: String(formData.get("grade") ?? ""),
         result: String(formData.get("result") ?? ""),
-        issueDate: parseDateInput(formData.get("issueDate")),
         observations: String(formData.get("observations") ?? ""),
       },
       actor,
     );
   } catch (error) {
     if (error instanceof DuplicateCertificateError) {
-      redirect("/dashboard/certificates?duplicate=1");
+      return errorState("Ya existe un certificado vigente o pendiente para esta persona en este curso.");
     }
-    throw error;
+    if (error instanceof Error) return errorState(error.message);
+    return errorState("No fue posible emitir el certificado.");
   }
 
   revalidatePath("/dashboard/certificates");
   redirect(`/dashboard/certificates?created=${certificate.id}&status=${certificate.status}`);
 }
 
-export async function issueBatchCertificatesAction(formData: FormData) {
+export async function issueBatchCertificatesAction(_state: CertificateActionState, formData: FormData): Promise<CertificateActionState> {
   const actor = await requirePermission("ISSUE_CERTIFICATE_BATCH", { resourceType: "certificate" });
   const csvFile = formData.get("csvFile");
   const batchMode = String(formData.get("batchMode") ?? "manual");
   if (batchMode === "csv" && !isCsvFile(csvFile)) {
-    throw new Error("Selecciona un archivo CSV.");
+    return errorState("Selecciona un archivo CSV.");
   }
   if (isCsvFile(csvFile) && !csvFile.name.toLowerCase().endsWith(".csv")) {
-    throw new Error("El archivo debe tener extension .csv.");
+    return errorState("El archivo debe tener extensión .csv.");
   }
   const parsed = isCsvFile(csvFile)
     ? parseCertificateCsv(await csvFile.text())
     : parseManualCertificateEntries(String(formData.get("manualEntries") ?? ""));
 
   if (parsed.errors.length > 0) {
-    throw new Error(summarizeBatchErrors(parsed.errors));
+    return {
+      message: "No fue posible emitir el lote. Corrige los siguientes errores:",
+      errors: parsed.errors.map(formatBatchError),
+      warnings: parsed.warnings.map(formatBatchError),
+    };
   }
 
-  const certificates = await issueBatchCertificates(
-    {
-      students: parsed.students,
-    },
-    actor,
-  );
+  let certificates: Awaited<ReturnType<typeof issueBatchCertificates>>;
+  try {
+    certificates = await issueBatchCertificates(
+      {
+        students: parsed.students,
+      },
+      actor,
+    );
+  } catch (error) {
+    if (error instanceof BatchCertificateValidationError) {
+      return {
+        message: "No fue posible emitir el lote. Corrige los siguientes errores:",
+        errors: error.errors.map(formatBatchError),
+        warnings: parsed.warnings.map(formatBatchError),
+      };
+    }
+    if (error instanceof DuplicateCertificateError) {
+      return errorState("No fue posible emitir el lote. Hay certificados duplicados vigentes o pendientes.");
+    }
+    if (error instanceof Error) {
+      return errorState(error.message);
+    }
+    return errorState("No fue posible emitir el lote.");
+  }
 
   revalidatePath("/dashboard/certificates");
   redirect(`/dashboard/certificates?batch=${certificates.length}`);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, FileText, Upload } from "lucide-react";
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useActionState, useMemo, useState, type ChangeEvent } from "react";
 import {
   certificateCsvHeaders,
   parseCertificateCsv,
@@ -11,11 +11,24 @@ import {
 } from "@/lib/certificate-batch";
 
 type BatchMode = "manual" | "csv";
-type ServerAction = (formData: FormData) => void | Promise<void>;
+interface CertificateActionState {
+  message: string;
+  errors: string[];
+  warnings?: string[];
+}
+
+type ServerAction = (state: CertificateActionState, formData: FormData) => CertificateActionState | Promise<CertificateActionState>;
 
 const emptyCsvResult: CertificateBatchParseResult = {
   students: [],
   errors: [{ row: 0, message: "Selecciona un archivo CSV." }],
+  warnings: [],
+};
+
+const emptyActionState: CertificateActionState = {
+  message: "",
+  errors: [],
+  warnings: [],
 };
 
 export function BatchCertificateForm({
@@ -25,6 +38,7 @@ export function BatchCertificateForm({
   action: ServerAction;
   submitLabel: string;
 }) {
+  const [actionState, formAction, isPending] = useActionState(action, emptyActionState);
   const [mode, setMode] = useState<BatchMode>("manual");
   const [manualEntries, setManualEntries] = useState("");
   const [csvResult, setCsvResult] = useState<CertificateBatchParseResult>(emptyCsvResult);
@@ -43,7 +57,7 @@ export function BatchCertificateForm({
 
     setCsvFileName(file.name);
     if (!file.name.toLowerCase().endsWith(".csv")) {
-      setCsvResult({ students: [], errors: [{ row: 0, message: "El archivo debe tener extensión .csv." }] });
+      setCsvResult({ students: [], errors: [{ row: 0, message: "El archivo debe tener extensión .csv." }], warnings: [] });
       return;
     }
 
@@ -51,7 +65,7 @@ export function BatchCertificateForm({
   }
 
   return (
-    <form action={action} className="form-grid">
+    <form action={formAction} className="form-grid">
       <div className="button-row" role="tablist" aria-label="Modo de captura">
         <button className={mode === "manual" ? "button" : "outline-button"} type="button" onClick={() => setMode("manual")}>
           <FileText size={17} /> Captura manual
@@ -71,7 +85,7 @@ export function BatchCertificateForm({
             required
             value={manualEntries}
             onChange={(event) => setManualEntries(event.target.value)}
-            placeholder={"Ana Maria, Lopez Hernandez, 2001-05-18, LOHA010518MJCPRNA4, ana@example.com, Puericultura, 2026-01-10, 2026-03-20, 95, ACREDITADO, 2026-03-28"}
+            placeholder={"Ana Maria, Lopez Hernandez, 2001-05-18, LOHA010518MJCPRNA4, ana@example.com, Puericultura, 2026-01-10, 2027-01-10, 95, ACREDITADO, Observacion breve"}
           />
         </div>
       ) : (
@@ -81,7 +95,7 @@ export function BatchCertificateForm({
               El CSV debe incluir las columnas: {certificateCsvHeaders.join(", ")}.
             </p>
             <p>
-              Puedes descargar la plantilla, llenarla, y subirla aquí.
+              La fecha de emisión se asigna automáticamente. El vencimiento y las observaciones pueden quedar vacíos.
             </p>
             <a className="outline-button" href="/demo/plantilla-certificados.csv" download>
               <Download size={17} /> Descargar plantilla CSV
@@ -99,6 +113,25 @@ export function BatchCertificateForm({
           <strong>{result.students.length} certificados detectados</strong>
           {csvFileName ? <span className="hash">{csvFileName}</span> : null}
         </div>
+
+        {actionState.errors.length > 0 ? (
+          <div className="notice error-notice">
+            <strong>{actionState.message || "No fue posible emitir el lote."}</strong>
+            <ul className="error-list">
+              {actionState.errors.map((error, index) => (
+                <li key={`${error}-${index}`}>{error}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {result.warnings.length > 0 || actionState.warnings?.length ? (
+          <ul className="warning-list">
+            {[...result.warnings, ...(actionState.warnings ?? []).map((message) => ({ row: 0, message }))].map((warning, index) => (
+              <li key={`${warning.row}-${warning.message}-${index}`}>{warning.row > 0 ? `Fila ${warning.row}: ` : ""}{warning.message}</li>
+            ))}
+          </ul>
+        ) : null}
 
         {result.errors.length > 0 ? (
           <ul className="error-list">
@@ -135,8 +168,8 @@ export function BatchCertificateForm({
         ) : null}
       </div>
 
-      <button className="secondary-button" type="submit" disabled={!canSubmit}>
-        <Upload size={17} /> {submitLabel}
+      <button className="secondary-button" type="submit" disabled={!canSubmit || isPending}>
+        <Upload size={17} /> {isPending ? "Procesando..." : submitLabel}
       </button>
     </form>
   );

@@ -156,10 +156,12 @@ En emisión en lote, la pestaña **Carga CSV** permite descargar una plantilla p
 La copia de documentación está en `docs/demo/plantilla-certificados.csv` y contiene solo encabezados. Para una demo funcional puedes usar `docs/demo/certificados-demo.csv`, que incluye registros ficticios con el formato:
 
 ```csv
-nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaTermino,calificacion,resultado,fechaEmision
+nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaVencimiento,calificacion,resultado,observaciones
 ```
 
-El CSV oficial usa encabezados, fechas `YYYY-MM-DD`, calificación de 0 a 100 y resultado `ACREDITADO`, `NO_ACREDITADO` o `PENDIENTE`. La fila de encabezados se ignora automáticamente al previsualizar y al emitir en servidor. No uses datos reales en demos.
+El CSV oficial usa encabezados, fechas `YYYY-MM-DD`, calificación de 0 a 100 con máximo 2 decimales y resultado `ACREDITADO`, `NO_ACREDITADO` o `PENDIENTE`. La fila de encabezados se ignora automáticamente al previsualizar y al emitir en servidor. `fechaVencimiento` puede quedar vacía para crear un certificado sin vencimiento. `observaciones` puede quedar vacía, debe ser breve y no debe contener comas. La fecha de emisión no se captura en CSV ni formulario; se asigna automáticamente en el servidor. No uses datos reales en demos.
+
+El CSV demo usa personas y cursos ficticios distintos a los certificados del seed para evitar errores de duplicado inmediatamente después de `db:seed`.
 
 ## Diagnosticar certificados
 

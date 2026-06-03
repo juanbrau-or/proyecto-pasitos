@@ -1,6 +1,7 @@
 export type CertificateResult = "ACREDITADO" | "NO_ACREDITADO" | "PENDIENTE";
 
 export interface CertificateBatchStudent {
+  row?: number;
   firstName: string;
   lastName: string;
   birthDate: string;
@@ -8,10 +9,10 @@ export interface CertificateBatchStudent {
   email: string;
   course: string;
   courseStartDate: string;
-  courseEndDate: string;
+  expiresAt: string;
   grade: string;
   result: CertificateResult;
-  issueDate: string;
+  observations: string;
 }
 
 export interface CertificateBatchError {
@@ -22,6 +23,7 @@ export interface CertificateBatchError {
 export interface CertificateBatchParseResult {
   students: CertificateBatchStudent[];
   errors: CertificateBatchError[];
+  warnings: CertificateBatchError[];
 }
 
 export type GradeValue = string | number | { toString(): string } | null | undefined;
@@ -34,16 +36,18 @@ export const certificateCsvHeaders = [
   "email",
   "curso",
   "fechaInicio",
-  "fechaTermino",
+  "fechaVencimiento",
   "calificacion",
   "resultado",
-  "fechaEmision",
+  "observaciones",
 ] as const;
 
 const gradePattern = /^(?:100(?:\.0{1,2})?|(?:\d{1,2})(?:\.\d{1,2})?)$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const curpPattern = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/;
+const curpPattern = /^[A-Z][AEIOUX][A-Z]{2}\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])[HM][A-Z]{5}[A-Z0-9]\d$/;
 const resultValues: CertificateResult[] = ["ACREDITADO", "NO_ACREDITADO", "PENDIENTE"];
+const earliestBirthDate = "1900-01-01";
+
 const certificateCsvFieldOrder: Array<keyof CertificateBatchStudent> = [
   "firstName",
   "lastName",
@@ -52,25 +56,69 @@ const certificateCsvFieldOrder: Array<keyof CertificateBatchStudent> = [
   "email",
   "course",
   "courseStartDate",
-  "courseEndDate",
+  "expiresAt",
   "grade",
   "result",
-  "issueDate",
+  "observations",
+];
+
+const requiredCsvFields: Array<keyof CertificateBatchStudent> = [
+  "firstName",
+  "lastName",
+  "birthDate",
+  "curp",
+  "email",
+  "course",
+  "courseStartDate",
+  "expiresAt",
+  "grade",
+  "result",
 ];
 
 const headerAliases: Record<keyof CertificateBatchStudent, string[]> = {
+  row: [],
   firstName: ["nombres", "nombre", "firstname", "firstnames", "studentfirstname"],
   lastName: ["apellidos", "apellido", "lastname", "lastnames", "studentlastname"],
   birthDate: ["fechanacimiento", "birthdate", "dateofbirth", "nacimiento"],
   curp: ["curp"],
   email: ["email", "correo", "correoelectronico"],
   course: ["curso", "course", "programa"],
-  courseStartDate: ["fechainicio", "coursestartdate", "startdate", "inicio"],
-  courseEndDate: ["fechatermino", "fechafin", "courseenddate", "enddate", "termino", "fin", "expiresat"],
+  courseStartDate: ["fechainicio", "fechainiciocurso", "coursestartdate", "startdate", "inicio"],
+  expiresAt: [
+    "fechavencimiento",
+    "vencimiento",
+    "vencimientocertificado",
+    "fechatermino",
+    "fechafin",
+    "courseenddate",
+    "enddate",
+    "termino",
+    "fin",
+    "expiresat",
+  ],
   grade: ["calificacion", "grade"],
   result: ["resultado", "result"],
-  issueDate: ["fechaemision", "issuedate", "emision"],
+  observations: ["observaciones", "observacion", "notes", "note", "observations"],
 };
+
+const csvLabels: Record<keyof CertificateBatchStudent, string> = {
+  row: "fila",
+  firstName: "nombres",
+  lastName: "apellidos",
+  birthDate: "fechaNacimiento",
+  curp: "curp",
+  email: "email/correo",
+  course: "curso",
+  courseStartDate: "fechaInicio",
+  expiresAt: "fechaVencimiento",
+  grade: "calificacion",
+  result: "resultado",
+  observations: "observaciones",
+};
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function normalizeHeader(value: string): string {
   return value
@@ -82,8 +130,46 @@ function normalizeHeader(value: string): string {
     .trim();
 }
 
+function normalizeComparable(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function normalizeGradeNumber(value: number): string {
   return value.toFixed(2).replace(/\.?0+$/, "");
+}
+
+export function normalizeCompactText(value: unknown): string {
+  return String(value ?? "").trim().replace(/\s+/g, " ");
+}
+
+export function validateRequiredText(
+  value: unknown,
+  label: string,
+  minLength: number,
+  maxLength: number,
+): { ok: true; value: string } | { ok: false; message: string } {
+  const text = normalizeCompactText(value);
+  if (!text) return { ok: false, message: `${label} es obligatorio.` };
+  if (text.length < minLength) return { ok: false, message: `${label} debe tener al menos ${minLength} caracteres.` };
+  if (text.length > maxLength) return { ok: false, message: `${label} debe tener máximo ${maxLength} caracteres.` };
+  return { ok: true, value: text };
+}
+
+export function validateObservations(
+  value: unknown,
+  options: { fromCsv?: boolean } = {},
+): { ok: true; value: string } | { ok: false; message: string } {
+  const text = normalizeCompactText(value);
+  if (text.length > 250) return { ok: false, message: "Las observaciones deben tener máximo 250 caracteres." };
+  if (options.fromCsv && text.includes(",")) {
+    return { ok: false, message: "Las observaciones deben ser breves y no deben contener comas." };
+  }
+  return { ok: true, value: text };
 }
 
 export function validateGrade(value: GradeValue): { ok: true; grade: string } | { ok: false; message: string } {
@@ -123,6 +209,14 @@ export function normalizeCertificateResult(value: unknown): CertificateResult {
   throw new Error("El resultado debe ser ACREDITADO, NO_ACREDITADO o PENDIENTE.");
 }
 
+export function validateCertificateResult(value: unknown): { ok: true; result: CertificateResult } | { ok: false; message: string } {
+  try {
+    return { ok: true, result: normalizeCertificateResult(value) };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Resultado inválido." };
+  }
+}
+
 export function resultLabel(value: string | null | undefined): string {
   const normalized = String(value ?? "PENDIENTE");
   return {
@@ -133,7 +227,7 @@ export function resultLabel(value: string | null | undefined): string {
 }
 
 export function normalizeCurp(value: unknown): string {
-  return String(value ?? "").trim().toUpperCase();
+  return String(value ?? "").replace(/\s+/g, "").toUpperCase();
 }
 
 export function validateCurp(value: unknown): { ok: true; curp: string } | { ok: false; message: string } {
@@ -150,22 +244,33 @@ export function normalizeEmail(value: unknown): string {
 export function validateEmail(value: unknown): { ok: true; email: string } | { ok: false; message: string } {
   const email = normalizeEmail(value);
   if (!email) return { ok: false, message: "El correo electrónico es obligatorio." };
-  if (!emailPattern.test(email)) return { ok: false, message: "El correo electrónico no tiene formato válido." };
+  if (!emailPattern.test(email)) return { ok: false, message: "Ingresa un correo electrónico válido." };
   return { ok: true, email };
 }
 
-export function validateDateText(value: unknown, label: string): { ok: true; value: string } | { ok: false; message: string } {
+export function validateDateText(
+  value: unknown,
+  label: string,
+  options: { required?: boolean; min?: string; max?: string; futureMessage?: string } = {},
+): { ok: true; value: string } | { ok: false; message: string } {
+  const required = options.required ?? true;
   const text = String(value ?? "").trim();
-  if (!text) return { ok: false, message: `${label} es obligatoria.` };
+  if (!text) {
+    return required ? { ok: false, message: `${label} es obligatoria.` } : { ok: true, value: "" };
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return { ok: false, message: `${label} debe usar formato YYYY-MM-DD.` };
   const date = new Date(`${text}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) {
     return { ok: false, message: `${label} no es una fecha válida.` };
   }
+  if (options.min && text < options.min) return { ok: false, message: `${label} no puede ser anterior a ${options.min}.` };
+  if (options.max && text > options.max) {
+    return { ok: false, message: options.futureMessage ?? `${label} no puede ser posterior a ${options.max}.` };
+  }
   return { ok: true, value: text };
 }
 
-function parseCsvRecords(text: string): { records: Array<{ row: number; fields: string[] }>; errors: CertificateBatchError[] } {
+export function parseCsvRecords(text: string): { records: Array<{ row: number; fields: string[] }>; errors: CertificateBatchError[] } {
   const records: Array<{ row: number; fields: string[] }> = [];
   const errors: CertificateBatchError[] = [];
   let rowNumber = 1;
@@ -233,30 +338,37 @@ function parseCsvRecords(text: string): { records: Array<{ row: number; fields: 
   }
 
   return {
-    records: records.filter((record) => record.fields.some((entry) => entry.trim().length > 0)),
+    records: records.filter((record, index) => record.fields.some((entry) => entry.trim().length > 0) || index < records.length - 1),
     errors,
   };
 }
 
-function validateStudent(row: number, raw: Record<keyof CertificateBatchStudent, string>, errors: CertificateBatchError[]): CertificateBatchStudent | null {
-  const firstName = raw.firstName.trim();
-  const lastName = raw.lastName.trim();
-  const course = raw.course.trim();
-  if (!firstName) errors.push({ row, message: "Falta nombre(s)." });
-  if (!lastName) errors.push({ row, message: "Falta apellido(s)." });
-  if (!course) errors.push({ row, message: "Falta curso." });
+function validateStudent(
+  row: number,
+  raw: Record<keyof CertificateBatchStudent, string>,
+  errors: CertificateBatchError[],
+  options: { fromCsv?: boolean } = {},
+): CertificateBatchStudent | null {
+  const firstName = validateRequiredText(raw.firstName, "Nombre(s)", 2, 120);
+  if (!firstName.ok) errors.push({ row, message: firstName.message });
+  const lastName = validateRequiredText(raw.lastName, "Apellido(s)", 2, 160);
+  if (!lastName.ok) errors.push({ row, message: lastName.message });
+  const course = validateRequiredText(raw.course, "Curso", 2, 180);
+  if (!course.ok) errors.push({ row, message: course.message });
 
-  const birthDate = validateDateText(raw.birthDate, "Fecha de nacimiento");
+  const birthDate = validateDateText(raw.birthDate, "Fecha de nacimiento", {
+    min: earliestBirthDate,
+    max: todayIsoDate(),
+    futureMessage: "La fecha de nacimiento no puede ser posterior a la fecha actual.",
+  });
   if (!birthDate.ok) errors.push({ row, message: birthDate.message });
-  const courseStartDate = validateDateText(raw.courseStartDate, "Fecha de inicio");
+  const courseStartDate = validateDateText(raw.courseStartDate, "Fecha de inicio del curso");
   if (!courseStartDate.ok) errors.push({ row, message: courseStartDate.message });
-  const courseEndDate = validateDateText(raw.courseEndDate, "Fecha de término");
-  if (!courseEndDate.ok) errors.push({ row, message: courseEndDate.message });
-  const issueDate = validateDateText(raw.issueDate, "Fecha de emisión");
-  if (!issueDate.ok) errors.push({ row, message: issueDate.message });
+  const expiresAt = validateDateText(raw.expiresAt, "Fecha de vencimiento del certificado", { required: false });
+  if (!expiresAt.ok) errors.push({ row, message: expiresAt.message });
 
-  if (courseStartDate.ok && courseEndDate.ok && courseEndDate.value < courseStartDate.value) {
-    errors.push({ row, message: "La fecha de término debe ser posterior o igual a la fecha de inicio." });
+  if (courseStartDate.ok && expiresAt.ok && expiresAt.value && expiresAt.value < courseStartDate.value) {
+    errors.push({ row, message: "La fecha de vencimiento del certificado debe ser posterior o igual a la fecha de inicio del curso." });
   }
 
   const curp = validateCurp(raw.curp);
@@ -265,47 +377,62 @@ function validateStudent(row: number, raw: Record<keyof CertificateBatchStudent,
   if (!email.ok) errors.push({ row, message: email.message });
   const grade = validateGrade(raw.grade);
   if (!grade.ok) errors.push({ row, message: grade.message });
-
-  let result: CertificateResult | null = null;
-  try {
-    result = normalizeCertificateResult(raw.result);
-  } catch (error) {
-    errors.push({ row, message: error instanceof Error ? error.message : "Resultado inválido." });
-  }
+  const result = validateCertificateResult(raw.result);
+  if (!result.ok) errors.push({ row, message: result.message });
+  const observations = validateObservations(raw.observations, options);
+  if (!observations.ok) errors.push({ row, message: observations.message });
 
   const valid =
-    firstName &&
-    lastName &&
-    course &&
+    firstName.ok &&
+    lastName.ok &&
+    course.ok &&
     birthDate.ok &&
     courseStartDate.ok &&
-    courseEndDate.ok &&
-    issueDate.ok &&
-    courseEndDate.value >= courseStartDate.value &&
+    expiresAt.ok &&
+    (!expiresAt.value || expiresAt.value >= courseStartDate.value) &&
     curp.ok &&
     email.ok &&
     grade.ok &&
-    result;
+    result.ok &&
+    observations.ok;
 
   if (!valid) return null;
-  if (!result) return null;
+
   return {
-    firstName,
-    lastName,
+    row,
+    firstName: firstName.value,
+    lastName: lastName.value,
     birthDate: birthDate.value,
     curp: curp.curp,
     email: email.email,
-    course,
+    course: course.value,
     courseStartDate: courseStartDate.value,
-    courseEndDate: courseEndDate.value,
+    expiresAt: expiresAt.value,
     grade: grade.grade,
-    result,
-    issueDate: issueDate.value,
+    result: result.result,
+    observations: observations.value,
   };
+}
+
+function appendDuplicateCsvErrors(students: CertificateBatchStudent[], errors: CertificateBatchError[]) {
+  const seen = new Map<string, CertificateBatchStudent>();
+  for (const student of students) {
+    const key = `${normalizeCurp(student.curp)}|${normalizeComparable(student.course)}`;
+    const previous = seen.get(key);
+    if (previous) {
+      errors.push({
+        row: student.row ?? 0,
+        message: `Registro duplicado dentro del CSV para ${student.firstName} ${student.lastName} en el curso ${student.course}. Ya aparece en la fila ${previous.row ?? "anterior"}.`,
+      });
+      continue;
+    }
+    seen.set(key, student);
+  }
 }
 
 export function parseManualCertificateEntries(text: string): CertificateBatchParseResult {
   const errors: CertificateBatchError[] = [];
+  const warnings: CertificateBatchError[] = [];
   const students: CertificateBatchStudent[] = [];
   const lines = text.split(/\r?\n/g);
 
@@ -318,12 +445,16 @@ export function parseManualCertificateEntries(text: string): CertificateBatchPar
     }
 
     const fields = parsed.records[0]?.fields.map((field) => field.trim()) ?? [];
-    if (fields.length !== 11) {
-      errors.push({ row: index + 1, message: "Usa 11 columnas: nombres, apellidos, fechaNacimiento, CURP, email, curso, fechaInicio, fechaTermino, calificación, resultado, fechaEmision." });
+    if (fields.length !== 10 && fields.length !== 11) {
+      errors.push({
+        row: index + 1,
+        message: "Usa 10 u 11 columnas: nombres, apellidos, fechaNacimiento, CURP, email, curso, fechaInicio, fechaVencimiento, calificación, resultado, observaciones.",
+      });
       return;
     }
 
     const student = validateStudent(index + 1, {
+      row: "",
       firstName: fields[0] ?? "",
       lastName: fields[1] ?? "",
       birthDate: fields[2] ?? "",
@@ -331,62 +462,69 @@ export function parseManualCertificateEntries(text: string): CertificateBatchPar
       email: fields[4] ?? "",
       course: fields[5] ?? "",
       courseStartDate: fields[6] ?? "",
-      courseEndDate: fields[7] ?? "",
+      expiresAt: fields[7] ?? "",
       grade: fields[8] ?? "",
       result: fields[9] ?? "",
-      issueDate: fields[10] ?? "",
+      observations: fields[10] ?? "",
     }, errors);
     if (student) students.push(student);
   });
 
+  appendDuplicateCsvErrors(students, errors);
+
   if (students.length === 0 && errors.length === 0) {
-    errors.push({ row: 0, message: "Agrega al menos una persona con los 11 campos requeridos." });
+    errors.push({ row: 0, message: "Agrega al menos una persona con los campos requeridos." });
   }
 
-  return { students, errors };
+  return { students, errors, warnings };
 }
 
 export function parseCertificateCsv(text: string): CertificateBatchParseResult {
   const { records, errors } = parseCsvRecords(text);
+  const warnings: CertificateBatchError[] = [];
   const students: CertificateBatchStudent[] = [];
 
   if (!text.trim()) {
-    return { students, errors: [{ row: 0, message: "El archivo CSV está vacío." }] };
+    return { students, errors: [{ row: 0, message: "El archivo CSV está vacío." }], warnings };
   }
 
-  if (records.length === 0) return { students, errors };
+  if (records.length === 0) return { students, errors, warnings };
 
   const headers = records[0].fields.map(normalizeHeader);
   const indexes = Object.entries(headerAliases).reduce((acc, [field, aliases]) => {
-    acc[field as keyof CertificateBatchStudent] = headers.findIndex((header) => aliases.includes(header));
+    acc[field as keyof CertificateBatchStudent] = aliases.length > 0 ? headers.findIndex((header) => aliases.includes(header)) : -1;
     return acc;
   }, {} as Record<keyof CertificateBatchStudent, number>);
-  const recognizedHeaderCount = Object.values(indexes).filter((index) => index >= 0).length;
-  const hasHeader = recognizedHeaderCount > 0;
+  const issueDateIndex = headers.findIndex((header) => ["fechaemision", "issuedate", "emision"].includes(header));
+  const recognizedHeaderCount = Object.entries(indexes)
+    .filter(([field]) => field !== "row")
+    .filter(([, index]) => index >= 0).length;
+  const hasHeader = recognizedHeaderCount > 0 || issueDateIndex >= 0;
 
   if (hasHeader) {
-    for (const [field, index] of Object.entries(indexes)) {
-      if (index < 0) {
-        const labels: Record<string, string> = {
-          firstName: "nombres",
-          lastName: "apellidos",
-          birthDate: "fechaNacimiento",
-          curp: "curp",
-          email: "email/correo",
-          course: "curso",
-          courseStartDate: "fechaInicio",
-          courseEndDate: "fechaTermino",
-          grade: "calificacion",
-          result: "resultado",
-          issueDate: "fechaEmision",
-        };
-        errors.push({ row: records[0].row, message: `Falta columna ${labels[field] ?? field}.` });
+    if (issueDateIndex >= 0) {
+      warnings.push({ row: records[0].row, message: "La columna fechaEmision se ignora porque la fecha de emisión se asigna automáticamente." });
+    }
+
+    for (const field of requiredCsvFields) {
+      if (indexes[field] < 0) {
+        errors.push({ row: records[0].row, message: `Falta columna ${csvLabels[field]}.` });
       }
     }
-    if (Object.values(indexes).some((index) => index < 0)) return { students, errors };
+    if (errors.length > 0) return { students, errors, warnings };
 
     records.slice(1).forEach((record) => {
+      if (!record.fields.some((field) => field.trim())) {
+        errors.push({ row: record.row, message: "Fila vacía." });
+        return;
+      }
+      const expectedColumns = records[0].fields.length;
+      if (indexes.observations >= 0 && record.fields.length > expectedColumns) {
+        errors.push({ row: record.row, message: "Las observaciones deben ser breves y no deben contener comas." });
+        return;
+      }
       const student = validateStudent(record.row, {
+        row: "",
         firstName: record.fields[indexes.firstName] ?? "",
         lastName: record.fields[indexes.lastName] ?? "",
         birthDate: record.fields[indexes.birthDate] ?? "",
@@ -394,33 +532,43 @@ export function parseCertificateCsv(text: string): CertificateBatchParseResult {
         email: record.fields[indexes.email] ?? "",
         course: record.fields[indexes.course] ?? "",
         courseStartDate: record.fields[indexes.courseStartDate] ?? "",
-        courseEndDate: record.fields[indexes.courseEndDate] ?? "",
+        expiresAt: record.fields[indexes.expiresAt] ?? "",
         grade: record.fields[indexes.grade] ?? "",
         result: record.fields[indexes.result] ?? "",
-        issueDate: record.fields[indexes.issueDate] ?? "",
-      }, errors);
+        observations: indexes.observations >= 0 ? record.fields[indexes.observations] ?? "" : "",
+      }, errors, { fromCsv: true });
       if (student) students.push(student);
     });
   } else {
     records.forEach((record) => {
-      if (record.fields.length !== certificateCsvFieldOrder.length) {
-        errors.push({ row: record.row, message: `Usa ${certificateCsvFieldOrder.length} columnas en el orden documentado o agrega la fila de encabezados.` });
+      if (!record.fields.some((field) => field.trim())) {
+        errors.push({ row: record.row, message: "Fila vacía." });
+        return;
+      }
+      if (record.fields.length > certificateCsvFieldOrder.length) {
+        errors.push({ row: record.row, message: "Las observaciones deben ser breves y no deben contener comas." });
+        return;
+      }
+      if (record.fields.length !== 10 && record.fields.length !== 11) {
+        errors.push({ row: record.row, message: "Usa 10 u 11 columnas en el orden documentado o agrega la fila de encabezados." });
         return;
       }
       const raw = certificateCsvFieldOrder.reduce((acc, field, index) => {
         acc[field] = record.fields[index] ?? "";
         return acc;
-      }, {} as Record<keyof CertificateBatchStudent, string>);
-      const student = validateStudent(record.row, raw, errors);
+      }, { row: "" } as Record<keyof CertificateBatchStudent, string>);
+      const student = validateStudent(record.row, raw, errors, { fromCsv: true });
       if (student) students.push(student);
     });
   }
+
+  appendDuplicateCsvErrors(students, errors);
 
   if (students.length === 0 && errors.length === 0) {
     errors.push({ row: 0, message: "El CSV no contiene estudiantes." });
   }
 
-  return { students, errors };
+  return { students, errors, warnings };
 }
 
 export function summarizeBatchErrors(errors: CertificateBatchError[]): string {

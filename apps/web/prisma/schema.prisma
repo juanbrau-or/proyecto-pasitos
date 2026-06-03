@@ -46,6 +46,7 @@ model Certificate {
   courseEndDate      DateTime?
   grade              Decimal   @default(0)
   result             String    @default("PENDIENTE")
+  observations       String?
   issueDate          DateTime
   expiresAt          DateTime?
   contentHash        String

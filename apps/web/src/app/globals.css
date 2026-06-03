@@ -586,6 +586,12 @@ select {
   margin-bottom: 18px;
 }
 
+.error-notice {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+
 .batch-preview {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -627,6 +633,28 @@ select {
   color: var(--danger);
   line-height: 1.5;
   font-size: 14px;
+}
+
+.warning-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: #92400e;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.inline-details {
+  margin-top: 8px;
+}
+
+.inline-details summary {
+  cursor: pointer;
+  color: var(--purple-dark);
+  font-weight: 800;
+}
+
+.inline-details p {
+  margin: 6px 0 0;
 }
 
 .selection-count {

@@ -91,6 +91,7 @@ function certificateContent(input) {
     courseEndDate: input.courseEndDate.toISOString(),
     grade: normalizeCanonicalGrade(input.grade),
     result: input.result,
+    observations: input.observations?.trim() || null,
     issueDate: input.issueDate.toISOString(),
     expiresAt: input.expiresAt ? input.expiresAt.toISOString() : null,
     createdByUserId: input.actorId,
@@ -192,7 +193,7 @@ function encryptBuffer(buffer) {
 async function createCertificate(input) {
   const id = input.id ?? await generateCertificateId();
   const grade = normalizeGrade(input.grade);
-  const expiresAt = input.expiresAt ?? input.courseEndDate;
+  const expiresAt = Object.hasOwn(input, "expiresAt") ? input.expiresAt : input.courseEndDate;
   const content = certificateContent({ ...input, id, grade, expiresAt });
   const contentHash = sha256Hex(canonicalJson(content));
   const shouldSign = input.signed !== false && !input.rejected;
@@ -217,6 +218,7 @@ async function createCertificate(input) {
       courseEndDate: input.courseEndDate,
       grade,
       result: input.result,
+      observations: input.observations ?? null,
       issueDate: input.issueDate,
       expiresAt,
       contentHash: canonicalPayloadHash ?? contentHash,
@@ -327,6 +329,7 @@ async function main() {
     grade: 95,
     actorId: staff.id,
     signerId: admin.id,
+    observations: "Solicito constancia digital para expediente interno.",
     ...certificateBase,
   });
   const certCarlos = await createCertificate({
@@ -343,6 +346,7 @@ async function main() {
     result: "ACREDITADO",
     actorId: staff2.id,
     signerId: admin2.id,
+    observations: "Certificado vencido conservado para prueba de verificacion.",
   });
   await createCertificate({
     firstName: "Maria",
@@ -359,6 +363,7 @@ async function main() {
     result: "ACREDITADO",
     actorId: admin3.id,
     signerId: admin3.id,
+    observations: "Sin vencimiento administrativo.",
   });
   await createCertificate({
     firstName: "Lucia",
@@ -375,6 +380,7 @@ async function main() {
     actorId: staff2.id,
     signerId: admin.id,
     signed: false,
+    observations: "Pendiente de revision por ADMIN.",
   });
   const certJorge = await createCertificate({
     firstName: "Jorge",
@@ -391,6 +397,7 @@ async function main() {
     actorId: staff3.id,
     signerId: admin2.id,
     revoked: true,
+    observations: "Revocado en demo para validar estado publico.",
   });
   const certPedro = await createCertificate({
     firstName: "Pedro",
@@ -408,6 +415,7 @@ async function main() {
     signerId: admin3.id,
     signed: false,
     rejected: true,
+    observations: "Rechazado en demo para validar flujo interno.",
   });
 
   const extraCertificateInputs = [

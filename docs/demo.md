@@ -11,18 +11,21 @@ Archivos disponibles:
 Formato oficial:
 
 ```csv
-nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaTermino,calificacion,resultado,fechaEmision
+nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaVencimiento,calificacion,resultado,observaciones
 ```
 
 Reglas principales:
 
 - fechas en `YYYY-MM-DD`;
+- `fechaVencimiento` puede quedar vacía para certificados sin vencimiento;
 - calificación entre `0` y `100`, hasta 2 decimales;
 - resultado `ACREDITADO`, `NO_ACREDITADO` o `PENDIENTE`;
+- `observaciones` es opcional, breve y sin comas;
+- `fechaEmision` no se captura porque el servidor la asigna automáticamente;
 - la fila de encabezados se ignora automáticamente;
-- si no hay encabezados, el CSV debe conservar el mismo orden de 11 columnas.
+- si no hay encabezados, el CSV debe conservar el orden documentado.
 
-Los datos de `certificados-demo.csv` son ficticios y solo sirven para demostración. No uses datos reales de personas en demos.
+Los datos de `certificados-demo.csv` son ficticios y solo sirven para demostración. No usan las mismas personas/cursos del seed para evitar duplicados después de `db:seed`. No uses datos reales de personas en demos.
 
 ## Dashboard
 

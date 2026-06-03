@@ -229,10 +229,8 @@ export async function generateCertificatePdf(data: CertificatePdfData): Promise<
   drawCenteredTextFit(page, "ha completado satisfactoriamente el programa de capacitación en:", 262, 12, regular, 520, { color: ink });
   drawCenteredTextFit(page, data.course.toUpperCase(), 228, 30, bold, 600, { color: purpleDark, minSize: 17, maxLines: 2, lineHeight: 1.08 });
 
-  const courseDates = data.courseStartDate || data.courseEndDate
-    ? `Periodo: ${dateText(data.courseStartDate)} al ${dateText(data.courseEndDate)}`
-    : "Periodo: no especificado";
-  drawCenteredTextFit(page, courseDates, 176, 10.5, regular, 560, { color: muted, minSize: 8.5 });
+  const dateSummary = `Inicio del curso: ${dateText(data.courseStartDate)} | Vencimiento: ${data.expiresAt ? dateText(data.expiresAt) : "Sin vencimiento"}`;
+  drawCenteredTextFit(page, dateSummary, 176, 10.5, regular, 560, { color: muted, minSize: 8.5 });
   drawCenteredTextFit(page, `Calificación: ${formatGrade(data.grade)} | Resultado: ${resultLabel(data.result)}`, 157, 11.5, bold, 560, { color: muted, minSize: 8.5 });
 
   page.drawText("Firma digital institucional", { x: 112, y: 118, size: 12, font: bold, color: purpleDark });

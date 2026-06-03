@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { Ban, Download, ExternalLink, Eye, PenLine, Plus, Search } from "lucide-react";
+import { Ban, Download, ExternalLink, Eye, PenLine, Search } from "lucide-react";
 import Link from "next/link";
 import {
   issueBatchCertificatesAction,
@@ -10,6 +10,7 @@ import {
 } from "@/app/actions/certificates";
 import { BatchCertificateForm } from "@/components/certificates/batch-certificate-form";
 import { DeleteCertificateForm } from "@/components/certificates/delete-certificate-form";
+import { IndividualCertificateForm } from "@/components/certificates/individual-certificate-form";
 import { PendingCertificatesPanel } from "@/components/certificates/pending-certificates-panel";
 import { StatusPill } from "@/components/ui/status-pill";
 import { requirePagePermission } from "@/lib/auth";
@@ -132,7 +133,6 @@ export default async function CertificatesPage({
 }) {
   const user = await requirePagePermission("VIEW_CERTIFICATES");
   const params = await searchParams;
-  const today = new Date().toISOString().slice(0, 10);
   const signErrors = parseSignErrors(params.signErrors);
   const q = normalizeSearch(params.q);
   const perPage = normalizePerPage(params.perPage);
@@ -225,74 +225,7 @@ export default async function CertificatesPage({
         <section className="grid grid-2" style={{ marginBottom: 18 }}>
           <div className="card">
             <h2 className="section-title">Emisión individual</h2>
-            <form action={issueCertificateAction} className="form-grid">
-              <div className="grid grid-2">
-                <div className="field">
-                  <label htmlFor="firstName">Nombre(s)</label>
-                  <input id="firstName" name="firstName" required />
-                </div>
-                <div className="field">
-                  <label htmlFor="lastName">Apellido(s)</label>
-                  <input id="lastName" name="lastName" required />
-                </div>
-              </div>
-              <div className="grid grid-2">
-                <div className="field">
-                  <label htmlFor="birthDate">Fecha de nacimiento</label>
-                  <input id="birthDate" name="birthDate" type="date" required />
-                </div>
-                <div className="field">
-                  <label htmlFor="curp">CURP</label>
-                  <input id="curp" name="curp" required minLength={18} maxLength={18} />
-                </div>
-              </div>
-              <div className="grid grid-2">
-                <div className="field">
-                  <label htmlFor="email">Correo electrónico</label>
-                  <input id="email" name="email" type="email" required />
-                </div>
-                <div className="field">
-                  <label htmlFor="course">Curso o programa</label>
-                  <input id="course" name="course" required />
-                </div>
-              </div>
-              <div className="grid grid-2">
-                <div className="field">
-                  <label htmlFor="courseStartDate">Fecha de inicio</label>
-                  <input id="courseStartDate" name="courseStartDate" type="date" required />
-                </div>
-                <div className="field">
-                  <label htmlFor="courseEndDate">Fecha de término</label>
-                  <input id="courseEndDate" name="courseEndDate" type="date" required />
-                </div>
-              </div>
-              <div className="grid grid-2">
-                <div className="field">
-                  <label htmlFor="grade">Calificación</label>
-                  <input id="grade" name="grade" type="number" min="0" max="100" step="0.01" inputMode="decimal" required />
-                </div>
-                <div className="field">
-                  <label htmlFor="result">Resultado</label>
-                  <select id="result" name="result" required defaultValue="ACREDITADO">
-                    <option value="ACREDITADO">Acreditado</option>
-                    <option value="NO_ACREDITADO">No acreditado</option>
-                    <option value="PENDIENTE">Pendiente</option>
-                  </select>
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="issueDate">Fecha de emisión</label>
-                <input id="issueDate" name="issueDate" type="date" required defaultValue={today} />
-              </div>
-              <div className="field">
-                <label htmlFor="observations">Observaciones opcionales</label>
-                <textarea id="observations" name="observations" />
-              </div>
-              <p className="page-description" style={{ margin: 0 }}>
-                Se bloquean duplicados vigentes o pendientes para la misma persona y el mismo curso.
-              </p>
-              <button className="button" type="submit"><Plus size={17} /> {issueButtonText}</button>
-            </form>
+            <IndividualCertificateForm action={issueCertificateAction} submitLabel={issueButtonText} />
           </div>
 
           <div className="card">
@@ -409,6 +342,12 @@ export default async function CertificatesPage({
                           <strong>Email:</strong> {certificate.email ?? "-"}
                           <br />
                           <strong>Nacimiento:</strong> {certificate.birthDate ? formatDate(certificate.birthDate) : "-"}
+                          <details className="inline-details">
+                            <summary>Ver detalles</summary>
+                            <p><strong>Inicio del curso:</strong> {certificate.courseStartDate ? formatDate(certificate.courseStartDate) : "-"}</p>
+                            <p><strong>Vencimiento del certificado:</strong> {certificate.expiresAt ? formatDate(certificate.expiresAt) : "Sin vencimiento"}</p>
+                            <p><strong>Observaciones:</strong> {certificate.observations?.trim() || "Sin observaciones."}</p>
+                          </details>
                         </>
                       )}
                     </td>

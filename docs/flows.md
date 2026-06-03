@@ -3,8 +3,8 @@
 ## Certificado creado por ADMIN
 
 1. ADMIN entra a `Certificados`.
-2. Captura nombre(s), apellidos, fecha de nacimiento, CURP, correo, curso, fecha de inicio, fecha de término, calificación, resultado y fecha de emisión.
-3. El servidor valida campos, normaliza CURP/correo/resultado y revisa duplicados vigentes o pendientes para esa persona y curso.
+2. Captura nombre(s), apellidos, fecha de nacimiento, CURP, correo, curso, fecha de inicio del curso, vencimiento opcional del certificado, calificación, resultado y observaciones opcionales.
+3. El servidor valida campos, normaliza CURP/correo/resultado, asigna la fecha de emisión automáticamente y revisa duplicados vigentes o pendientes para esa persona y curso.
 4. Genera un folio alfanumérico de 16 caracteres con verificación de colisión.
 5. Define `signedAt` antes de firmar.
 6. Construye `canonicalPayload` versión `certificate-v2` con el registro interno completo.
@@ -27,23 +27,23 @@ Si la firma o verificación inmediata falla, no se guarda un certificado `SIGNED
 
 ## Emisión en lote
 
-La captura manual usa una línea por certificado con 11 columnas:
+La captura manual usa una línea por certificado con 10 u 11 columnas:
 
 ```txt
-nombres, apellidos, fechaNacimiento, curp, email, curso, fechaInicio, fechaTermino, calificacion, resultado, fechaEmision
+nombres, apellidos, fechaNacimiento, curp, email, curso, fechaInicio, fechaVencimiento, calificacion, resultado, observaciones
 ```
 
-El CSV acepta los mismos encabezados y equivalentes como `nombre`, `apellido`, `correo`, `grade`, `course`, `startDate`, `endDate` e `issueDate`.
+El CSV acepta los mismos encabezados y equivalentes como `nombre`, `apellido`, `correo`, `grade`, `course`, `startDate` y `expiresAt`. Si un CSV viejo trae `fechaEmision`, se ignora con advertencia porque la emisión se asigna en servidor.
 
 El formato oficial con encabezados es:
 
 ```csv
-nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaTermino,calificacion,resultado,fechaEmision
+nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaVencimiento,calificacion,resultado,observaciones
 ```
 
-La primera fila de encabezados se detecta e ignora automáticamente en la previsualización y en la revalidación del servidor. También se acepta CSV sin encabezados si conserva ese mismo orden de 11 columnas.
+La primera fila de encabezados se detecta e ignora automáticamente en la previsualización y en la revalidación del servidor. También se acepta CSV sin encabezados si conserva ese orden. `fechaVencimiento` puede quedar vacía y se interpreta como certificado sin vencimiento. `observaciones` puede quedar vacía, debe ser breve y no debe contener comas.
 
-El cliente previsualiza errores y el servidor revalida todo antes de crear registros. Si el actor es ADMIN, cada certificado se firma; si es STAFF, queda pendiente.
+El cliente previsualiza errores y el servidor revalida todo antes de crear registros. El lote es atómico para errores de validación y duplicados: si una fila falla, no se crea ningún certificado y la UI muestra errores por fila. Si el actor es ADMIN, cada certificado se firma; si es STAFF, queda pendiente.
 
 La interfaz de carga ofrece una plantilla descargable en `/demo/plantilla-certificados.csv`. Para demos existe `docs/demo/certificados-demo.csv` con datos ficticios.
 
@@ -71,14 +71,15 @@ La eliminación de certificados requiere una sola casilla, **Confirmo eliminar e
 - resultado;
 - calificación;
 - fecha de emisión;
-- periodo;
+- inicio del curso;
+- vencimiento del certificado si aplica;
 - acción **Ver PDF** si aplica.
 
 La sección técnica inicia colapsada y muestra hash, algoritmo, fingerprint, firmante y estado GPG. No muestra CURP, fecha de nacimiento, correo ni `canonicalPayload` completo. La página pública no muestra botón separado de **Descargar PDF**.
 
 ## PDF
 
-El PDF es horizontal, con marco morado, marca Pasitos, folio visible, nombre destacado, curso, periodo, resultado, calificación, QR y nota de firma digital. No incluye CURP, fecha de nacimiento, correo ni datos de expediente.
+El PDF es horizontal, con marco morado, marca Pasitos, folio visible, nombre destacado, curso, inicio del curso, vencimiento del certificado, resultado, calificación, QR y nota de firma digital. No incluye CURP, fecha de nacimiento, correo, observaciones ni datos de expediente.
 
 Los textos largos se ajustan con helpers de PDF para evitar desbordes.
 

@@ -111,6 +111,31 @@ Después de eso el comando normal `pnpm --filter web db:push` debe pasar.
 
 Si al crear un certificado aparece el aviso de duplicado, busca un certificado `SIGNED` vigente o `PENDING_SIGNATURE` con la misma CURP y curso. Para corregir datos, primero revoca o rechaza el certificado anterior. Certificados vencidos, revocados, rechazados o eliminados no bloquean una nueva emisión.
 
+En emisión por CSV, los duplicados se muestran por fila antes de crear certificados. Ejemplo:
+
+```txt
+Fila 4: Ya existe un certificado vigente o pendiente para Ana Lopez en el curso Puericultura.
+```
+
+Ese mensaje no debe abrir una pantalla runtime de Next. Si aparece un runtime error por duplicado, revisa que la acción de lote esté usando el resultado controlado y que el CSV se haya revalidado en servidor.
+
+## Errores de CSV
+
+El CSV oficial es:
+
+```csv
+nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaVencimiento,calificacion,resultado,observaciones
+```
+
+Revisa estos puntos si el lote no se emite:
+
+- `fechaEmision` ya no es requerida; si existe en un CSV viejo, se ignora.
+- `fechaVencimiento` puede quedar vacía, pero si se llena debe ser igual o posterior a `fechaInicio`.
+- Las observaciones son opcionales, máximo 250 caracteres y sin comas.
+- CURP debe tener formato mexicano de 18 caracteres.
+- Email, fecha de nacimiento, calificación y resultado se validan por fila.
+- Si hay cualquier error de validación o duplicado, el lote no crea certificados parcialmente.
+
 ## PDF con traslapes
 
 El bloque inferior derecho del PDF reserva un área fija para QR, folio, URL y aviso de privacidad. Si ves traslapes después de modificar textos institucionales, revisa las constantes `verificationBox` en `apps/web/src/lib/certificate-pdf.ts` y conserva margen interno suficiente para folios alfanuméricos de 16 caracteres.

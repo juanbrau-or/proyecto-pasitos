@@ -194,12 +194,16 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ i
               <dd>{formatGrade(certificate.grade)}</dd>
             </div>
             <div>
-              <dt>Emision</dt>
+              <dt>Emisión</dt>
               <dd>{formatDate(certificate.issueDate)}</dd>
             </div>
             <div>
-              <dt>Periodo</dt>
-              <dd>{formatDate(certificate.courseStartDate)} - {formatDate(certificate.courseEndDate)}</dd>
+              <dt>Inicio del curso</dt>
+              <dd>{formatDate(certificate.courseStartDate)}</dd>
+            </div>
+            <div>
+              <dt>Vencimiento</dt>
+              <dd>{certificate.expiresAt ? formatDate(certificate.expiresAt) : "Sin vencimiento"}</dd>
             </div>
           </dl>
 

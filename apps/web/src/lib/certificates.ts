@@ -1,12 +1,17 @@
 import { prisma } from "@/lib/db/prisma";
 import { recordAudit, type AuditActor } from "@/lib/audit";
 import {
+  type CertificateBatchError,
   normalizeCertificateResult,
   normalizeCurp,
   normalizeEmail,
   normalizeGrade,
+  validateCertificateResult,
   validateCurp,
+  validateDateText,
   validateEmail,
+  validateObservations,
+  validateRequiredText,
   type CertificateBatchStudent,
   type CertificateResult,
   type GradeValue,
@@ -23,16 +28,15 @@ import { randomBytes } from "crypto";
 interface CertificateInput {
   firstName: string;
   lastName: string;
-  birthDate: Date;
+  birthDate: Date | string;
   curp: string;
   email: string;
   course: string;
-  courseStartDate: Date;
-  courseEndDate: Date;
+  courseStartDate: Date | string;
+  courseEndDate?: Date | string | null;
   grade: string;
   result: CertificateResult | string;
-  issueDate: Date;
-  expiresAt?: Date | null;
+  expiresAt?: Date | string | null;
   observations?: string | null;
 }
 
@@ -57,6 +61,7 @@ interface CertificateCanonicalSource {
   courseEndDate?: DateLike | null;
   grade: GradeValue;
   result?: string | null;
+  observations?: string | null;
   issueDate: DateLike;
   expiresAt?: DateLike | null;
   createdByUserId?: string | null;
@@ -93,6 +98,16 @@ export class DuplicateCertificateError extends Error {
   }
 }
 
+export class BatchCertificateValidationError extends Error {
+  errors: CertificateBatchError[];
+
+  constructor(errors: CertificateBatchError[]) {
+    super("No fue posible emitir el lote. Corrige los errores indicados.");
+    this.name = "BatchCertificateValidationError";
+    this.errors = errors;
+  }
+}
+
 function normalizeText(value: FormDataEntryValue | string | null | undefined): string {
   return String(value ?? "").trim();
 }
@@ -116,6 +131,27 @@ function parseIsoDateOnly(text: string, fieldName: string): Date {
     throw new Error(`${fieldName} no es válida.`);
   }
   return date;
+}
+
+function parseValidatedDateText(value: Date | string, label: string, options?: Parameters<typeof validateDateText>[2]): Date {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new Error(`${label} no es una fecha válida.`);
+    return value;
+  }
+  const valid = validateDateText(value, label, options);
+  if (!valid.ok) throw new Error(valid.message);
+  return parseIsoDateOnly(valid.value, label);
+}
+
+function parseValidatedOptionalDateText(value: Date | string | null | undefined, label: string): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new Error(`${label} no es una fecha válida.`);
+    return value;
+  }
+  const valid = validateDateText(value, label, { required: false });
+  if (!valid.ok) throw new Error(valid.message);
+  return valid.value ? parseIsoDateOnly(valid.value, label) : null;
 }
 
 function normalizePersonText(value: string): string {
@@ -156,6 +192,12 @@ function courseDateFields(input: CertificateCanonicalSource) {
     courseStartDate: input.courseStartDate ? isoDate(input.courseStartDate, "courseStartDate") : null,
     courseEndDate: input.courseEndDate ? isoDate(input.courseEndDate, "courseEndDate") : null,
   };
+}
+
+function canonicalObservations(value: string | null | undefined): string | null {
+  const observations = validateObservations(value);
+  if (!observations.ok) throw new Error(observations.message);
+  return observations.value || null;
 }
 
 export function certificateStatus(certificate: {
@@ -234,6 +276,7 @@ export function buildCertificateCanonicalContent(input: CertificateCanonicalSour
     courseEndDate: courseDates.courseEndDate,
     grade: normalizeCanonicalGrade(input.grade),
     result: normalizedResult(input.result),
+    observations: canonicalObservations(input.observations),
     issueDate: isoDate(input.issueDate, "issueDate"),
     expiresAt: input.expiresAt ? isoDate(input.expiresAt, "expiresAt") : null,
     createdByUserId: createdByUserId(input),
@@ -264,6 +307,7 @@ export function buildCertificateCanonicalPayload(input: CertificateCanonicalSour
     courseEndDate: courseDates.courseEndDate,
     grade: normalizeCanonicalGrade(input.grade),
     result: normalizedResult(input.result),
+    observations: canonicalObservations(input.observations),
     issueDate: isoDate(input.issueDate, "issueDate"),
     expiresAt: input.expiresAt ? isoDate(input.expiresAt, "expiresAt") : null,
     createdByUserId: createdByUserId(input),
@@ -321,41 +365,53 @@ export async function signAndVerifyCertificatePayload(canonicalPayload: string) 
 }
 
 function normalizeCertificateInput(input: CertificateInput) {
-  const firstName = normalizePersonText(input.firstName);
-  const lastName = normalizePersonText(input.lastName);
+  const firstNameResult = validateRequiredText(input.firstName, "Nombre(s)", 2, 120);
+  if (!firstNameResult.ok) throw new Error(firstNameResult.message);
+  const lastNameResult = validateRequiredText(input.lastName, "Apellido(s)", 2, 160);
+  if (!lastNameResult.ok) throw new Error(lastNameResult.message);
+  const courseResult = validateRequiredText(input.course, "Curso", 2, 180);
+  if (!courseResult.ok) throw new Error(courseResult.message);
+  const firstName = firstNameResult.value;
+  const lastName = lastNameResult.value;
   const studentName = fullName(firstName, lastName);
-  const course = normalizePersonText(input.course);
+  const course = courseResult.value;
   const curp = validateCurp(input.curp);
   const email = validateEmail(input.email);
   const grade = normalizeGrade(input.grade);
-  const result = normalizeCertificateResult(input.result);
+  const resultValidation = validateCertificateResult(input.result);
+  if (!resultValidation.ok) throw new Error(resultValidation.message);
+  const observations = validateObservations(input.observations);
+  if (!observations.ok) throw new Error(observations.message);
+  const birthDate = parseValidatedDateText(input.birthDate, "Fecha de nacimiento", {
+    min: "1900-01-01",
+    max: new Date().toISOString().slice(0, 10),
+    futureMessage: "La fecha de nacimiento no puede ser posterior a la fecha actual.",
+  });
+  const courseStartDate = parseValidatedDateText(input.courseStartDate, "Fecha de inicio del curso");
+  const expiresAt = parseValidatedOptionalDateText(input.expiresAt, "Fecha de vencimiento del certificado");
+  const courseEndDate = parseValidatedOptionalDateText(input.courseEndDate ?? null, "Fecha de término del curso");
 
-  if (!firstName || !lastName || !studentName) throw new Error("Nombre(s) y apellido(s) son obligatorios.");
-  if (!course) throw new Error("Curso o programa es obligatorio.");
   if (!curp.ok) throw new Error(curp.message);
   if (!email.ok) throw new Error(email.message);
-  if (!(input.birthDate instanceof Date) || Number.isNaN(input.birthDate.getTime())) throw new Error("Fecha de nacimiento inválida.");
-  if (!(input.courseStartDate instanceof Date) || Number.isNaN(input.courseStartDate.getTime())) throw new Error("Fecha de inicio inválida.");
-  if (!(input.courseEndDate instanceof Date) || Number.isNaN(input.courseEndDate.getTime())) throw new Error("Fecha de término inválida.");
-  if (input.courseEndDate.getTime() < input.courseStartDate.getTime()) {
-    throw new Error("La fecha de término debe ser posterior o igual a la fecha de inicio.");
+  if (expiresAt && expiresAt.getTime() < courseStartDate.getTime()) {
+    throw new Error("La fecha de vencimiento del certificado debe ser posterior o igual a la fecha de inicio del curso.");
   }
-  if (!(input.issueDate instanceof Date) || Number.isNaN(input.issueDate.getTime())) throw new Error("Fecha de emisión inválida.");
 
   return {
     firstName,
     lastName,
     studentName,
-    birthDate: input.birthDate,
+    birthDate,
     curp: curp.curp,
     email: email.email,
     course,
-    courseStartDate: input.courseStartDate,
-    courseEndDate: input.courseEndDate,
+    courseStartDate,
+    courseEndDate,
     grade,
-    result,
-    issueDate: input.issueDate,
-    expiresAt: input.expiresAt ?? input.courseEndDate,
+    result: resultValidation.result,
+    issueDate: new Date(),
+    expiresAt,
+    observations: observations.value || null,
   };
 }
 
@@ -372,7 +428,7 @@ function isBlockingDuplicate(certificate: {
   return !certificate.expiresAt || certificate.expiresAt.getTime() >= Date.now();
 }
 
-async function assertNoActiveDuplicateCertificate(input: ReturnType<typeof normalizeCertificateInput>): Promise<void> {
+async function findActiveDuplicateCertificate(input: ReturnType<typeof normalizeCertificateInput>) {
   const candidates = await prisma.certificate.findMany({
     where: {
       deletedAt: null,
@@ -414,6 +470,11 @@ async function assertNoActiveDuplicateCertificate(input: ReturnType<typeof norma
     return (curpMatches || fallbackMatches) && isBlockingDuplicate(certificate);
   });
 
+  return duplicate ?? null;
+}
+
+async function assertNoActiveDuplicateCertificate(input: ReturnType<typeof normalizeCertificateInput>): Promise<void> {
+  const duplicate = await findActiveDuplicateCertificate(input);
   if (duplicate) throw new DuplicateCertificateError();
 }
 
@@ -446,6 +507,7 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
     courseEndDate: normalized.courseEndDate,
     grade: normalized.grade,
     result: normalized.result,
+    observations: normalized.observations,
     issueDate: normalized.issueDate,
     expiresAt: normalized.expiresAt,
     createdByUserId: actor.id,
@@ -472,6 +534,7 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
       courseEndDate: normalized.courseEndDate,
       grade: normalized.grade,
       result: normalized.result,
+      observations: normalized.observations,
       issueDate: normalized.issueDate,
       expiresAt: normalized.expiresAt,
       createdByUserId: actor.id,
@@ -513,6 +576,7 @@ export async function issueCertificate(input: CertificateInput, actor: AuditActo
       result: normalized.result,
       issueDate: normalized.issueDate,
       expiresAt: normalized.expiresAt,
+      observations: normalized.observations,
       contentHash: storedContentHash,
       canonicalPayload,
       canonicalPayloadHash,
@@ -560,38 +624,85 @@ export async function issueBatchCertificates(input: {
     throw new Error("No tienes permisos para emitir certificados en lote.");
   }
 
+  const errors: CertificateBatchError[] = [];
   const students = input.students
-    .map((student) => ({
-      ...student,
-      firstName: student.firstName.trim(),
-      lastName: student.lastName.trim(),
-      course: student.course.trim(),
-      grade: normalizeGrade(student.grade),
-      result: normalizeCertificateResult(student.result),
-    }))
-    .filter((student) => student.firstName && student.lastName && student.course);
+    .map((student): { row: number; input: CertificateInput } | null => {
+      try {
+        return {
+          row: student.row ?? 0,
+          input: {
+            firstName: student.firstName,
+            lastName: student.lastName,
+            birthDate: student.birthDate,
+            curp: student.curp,
+            email: student.email,
+            course: student.course,
+            courseStartDate: student.courseStartDate,
+            courseEndDate: null,
+            expiresAt: student.expiresAt || null,
+            grade: student.grade,
+            result: student.result,
+            observations: student.observations,
+          } satisfies CertificateInput,
+        };
+      } catch (error) {
+        errors.push({ row: student.row ?? 0, message: error instanceof Error ? error.message : "Registro inválido." });
+        return null;
+      }
+    })
+    .filter((student): student is { row: number; input: CertificateInput } => Boolean(student));
 
   if (students.length === 0) {
-    throw new Error("El lote requiere al menos una persona con los campos completos.");
+    throw new BatchCertificateValidationError([{ row: 0, message: "El lote requiere al menos una persona con los campos completos." }]);
+  }
+
+  const normalizedStudents = students.map((student) => {
+    try {
+      return { row: student.row, input: student.input, normalized: normalizeCertificateInput(student.input) };
+    } catch (error) {
+      errors.push({ row: student.row, message: error instanceof Error ? error.message : "Registro inválido." });
+      return null;
+    }
+  }).filter((student): student is { row: number; input: CertificateInput; normalized: ReturnType<typeof normalizeCertificateInput> } => Boolean(student));
+
+  const seen = new Map<string, { row: number }>();
+  for (const student of normalizedStudents) {
+    const key = `${student.normalized.curp}|${normalizeComparable(student.normalized.course)}`;
+    const previous = seen.get(key);
+    if (previous) {
+      errors.push({
+        row: student.row,
+        message: `Registro duplicado dentro del CSV para ${student.normalized.studentName} en el curso ${student.normalized.course}. Ya aparece en la fila ${previous.row}.`,
+      });
+      continue;
+    }
+    seen.set(key, { row: student.row });
+  }
+
+  const databaseDuplicates = await Promise.all(
+    normalizedStudents.map(async (student) => ({
+      row: student.row,
+      student: student.normalized,
+      duplicate: await findActiveDuplicateCertificate(student.normalized),
+    })),
+  );
+  for (const entry of databaseDuplicates) {
+    if (!entry.duplicate) continue;
+    errors.push({
+      row: entry.row,
+      message: `Ya existe un certificado vigente o pendiente para ${entry.student.studentName} en el curso ${entry.student.course}.`,
+    });
+  }
+
+  if (errors.length > 0) {
+    throw new BatchCertificateValidationError(errors);
   }
 
   const certificates = [];
-  for (const student of students) {
+  for (const student of normalizedStudents) {
     certificates.push(
       await issueCertificate(
-        {
-          firstName: student.firstName,
-          lastName: student.lastName,
-          birthDate: parseDateInput(student.birthDate),
-          curp: student.curp,
-          email: student.email,
-          course: student.course,
-          courseStartDate: parseDateInput(student.courseStartDate),
-          courseEndDate: parseDateInput(student.courseEndDate),
-          grade: student.grade,
-          result: student.result,
-          issueDate: parseDateInput(student.issueDate),
-        },
+        student.input,
         actor,
       ),
     );

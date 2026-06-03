@@ -1,5 +1,6 @@
 "use client";
 
+import type { Formatter, NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import {
   Bar,
   BarChart,
@@ -15,6 +16,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatChartLabel } from "@/lib/format";
 
 export interface ChartRow {
   name: string;
@@ -36,6 +38,11 @@ export interface CourseResultRow {
 }
 
 const colors = ["#2463ff", "#a765d6", "#e7377a", "#087f5b", "#b7791f", "#51495f", "#14b8a6", "#f97316"];
+const labelFormatter = (value: unknown) => formatChartLabel(String(value ?? ""));
+const tooltipFormatter: Formatter<ValueType, NameType> = (value, name) => {
+  const displayValue = Array.isArray(value) ? value.join(" - ") : (value ?? "");
+  return [displayValue, formatChartLabel(String(name ?? ""))];
+};
 
 function EmptyChart() {
   return <div className="empty-chart">Sin datos para el periodo seleccionado.</div>;
@@ -51,8 +58,8 @@ export function DonutChart({ data }: { data: ChartRow[] }) {
             <Cell key={entry.name} fill={colors[index % colors.length]} />
           ))}
         </Pie>
-        <Tooltip />
-        <Legend />
+        <Tooltip formatter={tooltipFormatter} />
+        <Legend formatter={labelFormatter} />
       </PieChart>
     </ResponsiveContainer>
   );
@@ -66,7 +73,7 @@ export function SimpleBarChart({ data }: { data: ChartRow[] }) {
         <CartesianGrid strokeDasharray="3 3" stroke="#e8def5" />
         <XAxis dataKey="name" angle={-18} textAnchor="end" interval={0} height={62} tick={{ fontSize: 11 }} />
         <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-        <Tooltip />
+        <Tooltip formatter={tooltipFormatter} labelFormatter={labelFormatter} />
         <Bar dataKey="value" fill="#2463ff" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
@@ -81,10 +88,10 @@ export function CertificateTimeChart({ data }: { data: TimeRow[] }) {
         <CartesianGrid strokeDasharray="3 3" stroke="#e8def5" />
         <XAxis dataKey="name" tick={{ fontSize: 11 }} />
         <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-        <Tooltip />
-        <Legend />
-        <Line type="monotone" dataKey="emitidos" stroke="#2463ff" strokeWidth={2} dot={{ r: 3 }} />
-        <Line type="monotone" dataKey="firmados" stroke="#e7377a" strokeWidth={2} dot={{ r: 3 }} />
+        <Tooltip formatter={tooltipFormatter} labelFormatter={labelFormatter} />
+        <Legend formatter={labelFormatter} />
+        <Line type="monotone" dataKey="emitidos" name="Emitidos" stroke="#2463ff" strokeWidth={2} dot={{ r: 3 }} />
+        <Line type="monotone" dataKey="firmados" name="Firmados" stroke="#e7377a" strokeWidth={2} dot={{ r: 3 }} />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -98,11 +105,11 @@ export function CourseResultChart({ data }: { data: CourseResultRow[] }) {
         <CartesianGrid strokeDasharray="3 3" stroke="#e8def5" />
         <XAxis dataKey="name" angle={-18} textAnchor="end" interval={0} height={72} tick={{ fontSize: 11 }} />
         <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-        <Tooltip />
-        <Legend />
-        <Bar dataKey="acreditados" stackId="resultado" fill="#087f5b" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="no acreditados" stackId="resultado" fill="#c2255c" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="pendientes" stackId="resultado" fill="#b7791f" radius={[4, 4, 0, 0]} />
+        <Tooltip formatter={tooltipFormatter} labelFormatter={labelFormatter} />
+        <Legend formatter={labelFormatter} />
+        <Bar dataKey="acreditados" name="Acreditados" stackId="resultado" fill="#087f5b" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="no acreditados" name="No acreditados" stackId="resultado" fill="#c2255c" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="pendientes" name="Pendientes" stackId="resultado" fill="#b7791f" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -116,8 +123,8 @@ export function AuditTimeChart({ data }: { data: TimeRow[] }) {
         <CartesianGrid strokeDasharray="3 3" stroke="#e8def5" />
         <XAxis dataKey="name" tick={{ fontSize: 11 }} />
         <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-        <Tooltip />
-        <Bar dataKey="value" fill="#a765d6" radius={[4, 4, 0, 0]} />
+        <Tooltip formatter={tooltipFormatter} labelFormatter={labelFormatter} />
+        <Bar dataKey="value" name="Eventos" fill="#a765d6" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );

@@ -139,8 +139,9 @@ Abre el modelo `User` para consultar usuarios, roles, estado activo y fecha de c
 7. Entra como LECTOR para comprobar que solo ve metadatos.
 8. Entra como ADMIN y revisa Analítica y Auditoría.
 9. Abre `/dashboard/analytics?amount=30&unit=days` y luego prueba meses/años.
-10. Cambia el rol de un usuario demo desde `/dashboard/users`.
-11. Abre `/aviso-de-privacidad`.
+10. Revoca un certificado firmado y prueba la eliminación: una sola casilla debe habilitar el botón y el modal final debe permitir cancelar o eliminar.
+11. Cambia el rol de un usuario demo desde `/dashboard/users`.
+12. Abre `/aviso-de-privacidad`.
 
 Si la verificación pública muestra "firma no verificable", confirma que `services/signing` esté corriendo, que `SIGNING_SERVICE_URL` apunte al puerto correcto y que `SIGNING_SERVICE_TOKEN` coincida entre la app web y el servicio.
 

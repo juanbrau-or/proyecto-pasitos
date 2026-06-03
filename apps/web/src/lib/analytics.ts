@@ -176,7 +176,6 @@ export async function getAnalyticsData(period: FlexiblePeriod) {
     },
     statusRows: mapToRows(statusMap),
     courseRows: groupedTopRows(courseMap, 8),
-    courseRankingRows: mapToRows(courseMap, 10),
     courseResultRows: [...courseResultMap.values()]
       .sort((a, b) => b.total - a.total || a.course.localeCompare(b.course))
       .slice(0, 8)

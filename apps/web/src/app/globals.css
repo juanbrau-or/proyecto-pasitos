@@ -252,9 +252,10 @@ select {
 }
 
 .period-filter {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 150px 150px auto minmax(180px, 1fr);
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 14px 18px;
   align-items: end;
 }
 
@@ -453,6 +454,64 @@ select {
   color: var(--muted);
   font-size: 12px;
   text-transform: uppercase;
+}
+
+.certificate-id-column,
+.certificate-id-cell {
+  min-width: 160px;
+  white-space: nowrap;
+}
+
+.certificate-id-cell {
+  font-size: 13px;
+}
+
+.checkbox-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.delete-certificate-form {
+  margin-top: 10px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(39, 35, 52, 0.42);
+}
+
+.modal-panel {
+  width: min(460px, 100%);
+  border: 1px solid #fecdd3;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(39, 35, 52, 0.28);
+  padding: 20px;
+}
+
+.modal-panel h3 {
+  margin: 0 0 10px;
+  font-size: 22px;
+}
+
+.modal-panel p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.modal-actions {
+  justify-content: flex-end;
+  margin-top: 18px;
 }
 
 .status-pill {
@@ -876,6 +935,15 @@ select {
 
   .page-header {
     display: grid;
+  }
+
+  .period-filter {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .compact-field {
+    width: 100%;
   }
 
   .explorer-search {

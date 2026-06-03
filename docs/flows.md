@@ -47,7 +47,7 @@ La paginación permite elegir 5, 10, 20 o 50 certificados por página y conserva
 
 ADMIN puede rechazar certificados pendientes con motivo. Un certificado firmado activo debe revocarse antes de aplicar soft delete.
 
-La eliminación de certificados requiere una confirmación inicial y una advertencia final. La verificación pública trata eliminados como no encontrados y revocados como no válidos.
+La eliminación de certificados requiere una sola casilla, **Confirmo eliminar este certificado**, y después muestra un modal final con **Cancelar** y **Eliminar**. Solo al elegir **Eliminar** se ejecuta el soft delete auditado. La verificación pública trata eliminados como no encontrados y revocados como no válidos.
 
 ## Verificación pública
 
@@ -91,6 +91,6 @@ Analítica permite elegir un periodo flexible con cantidad y unidad:
 Últimos [1] [años]
 ```
 
-Las gráficas son agregadas y no exponen datos sensibles. Incluyen certificados por estado, certificados por curso, ranking de cursos, resultado por curso, certificados en el tiempo, resultados y calificaciones por rango.
+Las gráficas son agregadas y no exponen datos sensibles. Incluyen certificados por estado, certificados por curso, resultado por curso, certificados en el tiempo, resultados y calificaciones por rango. Las leyendas usan etiquetas humanas en formato de frase, por ejemplo `Pendiente de firma`, `Acreditado` y `Denegado`.
 
 Auditoría muestra gráficas por estado, acción, recurso y tiempo. El detalle completo está dentro de `Ver detalle de eventos` y permite filtros por estado, acción y recurso.

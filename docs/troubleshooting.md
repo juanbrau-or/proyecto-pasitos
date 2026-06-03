@@ -110,3 +110,7 @@ Después de eso el comando normal `pnpm --filter web db:push` debe pasar.
 ## Duplicados de certificados
 
 Si al crear un certificado aparece el aviso de duplicado, busca un certificado `SIGNED` vigente o `PENDING_SIGNATURE` con la misma CURP y curso. Para corregir datos, primero revoca o rechaza el certificado anterior. Certificados vencidos, revocados, rechazados o eliminados no bloquean una nueva emisión.
+
+## PDF con traslapes
+
+El bloque inferior derecho del PDF reserva un área fija para QR, folio, URL y aviso de privacidad. Si ves traslapes después de modificar textos institucionales, revisa las constantes `verificationBox` en `apps/web/src/lib/certificate-pdf.ts` y conserva margen interno suficiente para folios alfanuméricos de 16 caracteres.

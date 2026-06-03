@@ -20,8 +20,8 @@ export function formatBytes(bytes: number): string {
 export function formatCertificateStatus(status: CertificateStatus | string): string {
   return {
     PENDING_SIGNATURE: "Pendiente de firma",
-    VALID: "Firmado vigente",
-    EXPIRED: "Firmado vencido",
+    VALID: "Vigente",
+    EXPIRED: "Vencido",
     REVOKED: "Revocado",
     REJECTED: "Rechazado",
     DELETED: "Eliminado",
@@ -96,6 +96,21 @@ export function formatResourceType(resourceType: string): string {
     audit: "Auditoría",
     user: "Usuario",
   }[resourceType] ?? humanizeEnum(resourceType);
+}
+
+export function formatChartLabel(value: string | number | null | undefined): string {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  const explicit =
+    formatCertificateStatus(text) !== humanizeEnum(text)
+      ? formatCertificateStatus(text)
+      : formatAuditStatus(text) !== humanizeEnum(text)
+        ? formatAuditStatus(text)
+        : formatResult(text) !== humanizeEnum(text)
+          ? formatResult(text)
+          : null;
+  const label = explicit ?? humanizeEnum(text);
+  return label.charAt(0).toUpperCase() + label.slice(1).toLowerCase();
 }
 
 export function humanizeEnum(value: string): string {

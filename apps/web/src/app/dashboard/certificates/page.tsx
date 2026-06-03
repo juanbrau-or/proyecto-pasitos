@@ -1,8 +1,7 @@
 import type { Prisma } from "@prisma/client";
-import { Ban, Download, ExternalLink, Eye, PenLine, Plus, Search, Trash2 } from "lucide-react";
+import { Ban, Download, ExternalLink, Eye, PenLine, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import {
-  deleteCertificateAction,
   issueBatchCertificatesAction,
   issueCertificateAction,
   rejectCertificateAction,
@@ -10,6 +9,7 @@ import {
   signCertificatesAction,
 } from "@/app/actions/certificates";
 import { BatchCertificateForm } from "@/components/certificates/batch-certificate-form";
+import { DeleteCertificateForm } from "@/components/certificates/delete-certificate-form";
 import { PendingCertificatesPanel } from "@/components/certificates/pending-certificates-panel";
 import { StatusPill } from "@/components/ui/status-pill";
 import { requirePagePermission } from "@/lib/auth";
@@ -360,7 +360,7 @@ export default async function CertificatesPage({
           <table className="data-table">
             <thead>
               <tr>
-                <th>ID</th>
+                <th className="certificate-id-column">ID</th>
                 <th>Persona</th>
                 <th>Curso</th>
                 <th>Resultado / calificación</th>
@@ -387,7 +387,7 @@ export default async function CertificatesPage({
                 const canDeleteCertificate = canDelete && (status === "REVOKED" || status === "PENDING_SIGNATURE" || status === "REJECTED");
                 return (
                   <tr key={certificate.id}>
-                    <td className="hash">{certificate.id}</td>
+                    <td className="hash certificate-id-cell">{certificate.id}</td>
                     <td>{certificate.studentName}</td>
                     <td>{certificate.course}</td>
                     <td>{resultLabel(certificate.result)}<br /><strong>{formatGrade(certificate.grade)}</strong></td>
@@ -473,19 +473,7 @@ export default async function CertificatesPage({
                       {canDeleteCertificate ? (
                         <details style={{ marginTop: 10 }}>
                           <summary>Eliminar</summary>
-                          <form action={deleteCertificateAction} className="form-grid" style={{ marginTop: 10 }}>
-                            <input type="hidden" name="certificateId" value={certificate.id} />
-                            <label className="button-row" style={{ justifyContent: "flex-start" }}>
-                              <input type="checkbox" name="confirmDelete" required /> Confirmo que el certificado está en un estado eliminable.
-                            </label>
-                            <div className="notice" style={{ borderColor: "#fecdd3", background: "#fff1f2", color: "#be123c", marginBottom: 0 }}>
-                              Esta acción no debe realizarse a menos que estés seguro. El certificado dejará de estar disponible en los listados normales y la acción quedará registrada en auditoría.
-                            </div>
-                            <label className="button-row" style={{ justifyContent: "flex-start" }}>
-                              <input type="checkbox" name="finalConfirmDelete" required /> Confirmo eliminar este certificado.
-                            </label>
-                            <button className="danger-button" type="submit"><Trash2 size={15} /> Eliminar certificado</button>
-                          </form>
+                          <DeleteCertificateForm certificateId={certificate.id} />
                         </details>
                       ) : null}
                     </td>

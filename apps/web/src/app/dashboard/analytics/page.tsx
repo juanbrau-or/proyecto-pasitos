@@ -64,18 +64,6 @@ export default async function AnalyticsPage({
           <h2 className="section-title">Certificados por curso</h2>
           <SimpleBarChart data={analytics.courseRows} />
         </div>
-        <div className="card chart-card">
-          <h2 className="section-title">Cursos con más certificados</h2>
-          <ol className="ranking-list">
-            {analytics.courseRankingRows.map((row) => (
-              <li key={row.name}>
-                <span>{row.name}</span>
-                <strong>{row.value} certificados</strong>
-              </li>
-            ))}
-          </ol>
-          {analytics.courseRankingRows.length === 0 ? <p className="page-description">Sin datos para el periodo seleccionado.</p> : null}
-        </div>
         <div className="card chart-card wide">
           <h2 className="section-title">Resultado por curso</h2>
           <CourseResultChart data={analytics.courseResultRows} />

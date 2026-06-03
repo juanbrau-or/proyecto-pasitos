@@ -16,7 +16,7 @@ El módulo separado de documentos institucionales fue retirado. El servicio GPG 
 - **Resumen:** indicadores rápidos y eventos recientes con leyendas humanas.
 - **Certificados:** emisión individual y en lote con nombre(s), apellidos, fecha de nacimiento, CURP, correo, curso, fechas, calificación, resultado y fecha de emisión. Incluye buscador, paginación y selector de registros por página.
 - **Expedientes seguros:** explorador de archivos con carpeta raíz, subcarpetas, breadcrumb, búsqueda, filtros, carga cifrada, movimiento y eliminación segura.
-- **Analítica:** métricas y gráficas agregadas por periodo flexible en días, meses o años. Incluye certificados por curso, ranking de cursos y resultado por curso.
+- **Analítica:** métricas y gráficas agregadas por periodo flexible en días, meses o años. Incluye certificados por estado, certificados por curso, resultado por curso, resultados, calificaciones por rango y series de tiempo con leyendas humanas.
 - **Auditoría:** gráficas por estado, acción, recurso y tiempo; detalle completo colapsado con filtros, solo para ADMIN.
 - **Usuarios:** administración de usuarios internos por ADMIN en `/dashboard/users`, incluyendo creación, activación, desactivación y actualización de roles.
 - **Aviso de privacidad:** ruta pública `/aviso-de-privacidad`.
@@ -40,6 +40,8 @@ La verificación pública y el PDF muestran solo:
 - evidencia técnica no sensible.
 
 No muestran CURP, fecha de nacimiento, correo electrónico ni payload canónico completo. En `/verify/[id]` solo se muestra la acción **Ver PDF**; la descarga directa queda disponible desde el visor del navegador. En la sección interna de certificados se conservan **Ver PDF** y **Descargar PDF**.
+
+La eliminación interna de certificados es solo para ADMIN. Requiere marcar una única casilla de confirmación y después aceptar una advertencia final en modal; la eliminación sigue siendo soft delete y queda auditada. Los certificados firmados deben revocarse antes de eliminarse.
 
 ## Duplicados
 

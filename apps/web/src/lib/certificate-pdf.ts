@@ -186,6 +186,14 @@ export async function generateCertificatePdf(data: CertificatePdfData): Promise<
   const lavender = rgb(0.92, 0.82, 0.98);
   const ink = rgb(0.12, 0.12, 0.15);
   const muted = rgb(0.38, 0.35, 0.43);
+  const verificationBox = {
+    x: 590,
+    y: 52,
+    width: 210,
+    height: 132,
+    padding: 12,
+    qrSize: 78,
+  };
 
   page.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(0.995, 0.992, 1) });
   page.drawRectangle({ x: 12, y: 12, width: 818, height: 571, borderColor: purple, borderWidth: 1.4 });
@@ -233,24 +241,46 @@ export async function generateCertificatePdf(data: CertificatePdfData): Promise<
   drawTextFit({ page, text: `Huella: ${truncateMiddle(data.contentHash, 18, 12)}`, x: 112, y: 72, maxWidth: 216, size: 8.5, font: regular, color: muted });
   page.drawText("Documento emitido con firma digital y protegido contra alteraciones.", { x: 112, y: 54, size: 8.5, font: italic, color: muted });
 
-  page.drawRectangle({ x: 615, y: 60, width: 170, height: 120, borderColor: lavender, borderWidth: 1 });
-  page.drawImage(qrImage, { x: 628, y: 88, width: 72, height: 72 });
-  page.drawText("FOLIO DE VERIFICACIÓN", { x: 708, y: 145, size: 8.5, font: bold, color: purpleDark });
-  drawTextFit({ page, text: data.id, x: 708, y: 126, maxWidth: 70, size: 10, minSize: 7, font: bold, color: purple });
-  page.drawText("Escanea el QR o ingresa a:", { x: 708, y: 103, size: 7.5, font: regular, color: ink });
+  page.drawRectangle({
+    x: verificationBox.x,
+    y: verificationBox.y,
+    width: verificationBox.width,
+    height: verificationBox.height,
+    borderColor: lavender,
+    borderWidth: 1,
+    color: rgb(1, 1, 1),
+  });
+  const qrX = verificationBox.x + verificationBox.padding;
+  const qrY = verificationBox.y + 38;
+  const textX = qrX + verificationBox.qrSize + 14;
+  const textWidth = verificationBox.width - verificationBox.padding * 2 - verificationBox.qrSize - 14;
+  page.drawImage(qrImage, { x: qrX, y: qrY, width: verificationBox.qrSize, height: verificationBox.qrSize });
+  drawTextFit({ page, text: "Folio de verificación", x: textX, y: verificationBox.y + 96, maxWidth: textWidth, size: 8.5, minSize: 7, font: bold, color: purpleDark, maxLines: 2 });
+  drawTextFit({ page, text: data.id, x: textX, y: verificationBox.y + 72, maxWidth: textWidth, size: 10, minSize: 7.5, font: bold, color: purple, maxLines: 2 });
+  page.drawText("Escanea el QR o ingresa a:", { x: textX, y: verificationBox.y + 44, size: 7.5, font: regular, color: ink });
   drawTextFit({
     page,
     text: verificationUrl.replace("https://", "").replace("http://", ""),
-    x: 708,
-    y: 89,
-    maxWidth: 76,
+    x: textX,
+    y: verificationBox.y + 30,
+    maxWidth: textWidth,
     size: 6.3,
     minSize: 5.5,
     maxLines: 2,
     font: regular,
     color: purpleDark,
   });
-  page.drawText("No contiene CURP, fecha de nacimiento ni correo.", { x: 628, y: 70, size: 7, font: regular, color: muted });
+  drawTextFit({
+    page,
+    text: "No contiene CURP, fecha de nacimiento ni correo.",
+    x: verificationBox.x + verificationBox.padding,
+    y: verificationBox.y + 12,
+    maxWidth: verificationBox.width - verificationBox.padding * 2,
+    size: 7,
+    minSize: 6,
+    font: regular,
+    color: muted,
+  });
 
   return Buffer.from(await pdf.save());
 }

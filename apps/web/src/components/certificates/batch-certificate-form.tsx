@@ -81,7 +81,7 @@ export function BatchCertificateForm({
               El CSV debe incluir las columnas: {certificateCsvHeaders.join(", ")}.
             </p>
             <p>
-              Puedes descargar la plantilla, llenarla con datos ficticios o autorizados y subirla aquí.
+              Puedes descargar la plantilla, llenarla, y subirla aquí.
             </p>
             <a className="outline-button" href="/demo/plantilla-certificados.csv" download>
               <Download size={17} /> Descargar plantilla CSV

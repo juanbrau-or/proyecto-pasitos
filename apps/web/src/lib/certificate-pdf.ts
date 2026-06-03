@@ -114,16 +114,7 @@ function drawTextFit({
   lineHeight?: number;
   align?: "left" | "center" | "right";
 }) {
-  let fontSize = size;
-  let lines = wrapText(text, font, fontSize, maxWidth);
-  while (fontSize > minSize && lines.length > maxLines) {
-    fontSize -= 0.5;
-    lines = wrapText(text, font, fontSize, maxWidth);
-  }
-  if (lines.length > maxLines) {
-    lines = lines.slice(0, maxLines);
-    lines[maxLines - 1] = truncateTextToWidth(lines[maxLines - 1], font, fontSize, maxWidth);
-  }
+  const { fontSize, lines } = textFitLayout({ text, font, size, minSize, maxWidth, maxLines });
 
   lines.forEach((line, index) => {
     const lineWidth = font.widthOfTextAtSize(line, fontSize);
@@ -141,6 +132,35 @@ function drawTextFit({
       color,
     });
   });
+}
+
+function textFitLayout({
+  text,
+  font,
+  size,
+  minSize = 7,
+  maxWidth,
+  maxLines = 1,
+}: {
+  text: string;
+  font: PDFFont;
+  size: number;
+  minSize?: number;
+  maxWidth: number;
+  maxLines?: number;
+}) {
+  let fontSize = size;
+  let lines = wrapText(text, font, fontSize, maxWidth);
+  while (fontSize > minSize && lines.length > maxLines) {
+    fontSize -= 0.5;
+    lines = wrapText(text, font, fontSize, maxWidth);
+  }
+  if (lines.length > maxLines) {
+    lines = lines.slice(0, maxLines);
+    lines[maxLines - 1] = truncateTextToWidth(lines[maxLines - 1], font, fontSize, maxWidth);
+  }
+
+  return { fontSize, lines };
 }
 
 function drawCenteredTextFit(
@@ -224,7 +244,9 @@ export async function generateCertificatePdf(data: CertificatePdfData): Promise<
   page.drawLine({ start: { x: 481, y: 405 }, end: { x: 587, y: 405 }, thickness: 1, color: lavender });
 
   drawCenteredTextFit(page, "Se certifica que:", 364, 13, regular, 440, { color: ink });
-  drawCenteredTextFit(page, data.studentName, 336, 34, bold, 560, { color: ink, minSize: 20, maxLines: 2, lineHeight: 1.08 });
+  const studentNameLayout = textFitLayout({ text: data.studentName, font: bold, size: 34, minSize: 20, maxWidth: 560, maxLines: 2 });
+  const studentNameY = studentNameLayout.lines.length === 1 ? 300 : 336;
+  drawCenteredTextFit(page, data.studentName, studentNameY, 34, bold, 560, { color: ink, minSize: 20, maxLines: 2, lineHeight: 1.08 });
   page.drawLine({ start: { x: 222, y: 286 }, end: { x: 620, y: 286 }, thickness: 1.2, color: lavender });
   drawCenteredTextFit(page, "ha completado satisfactoriamente el programa de capacitación en:", 262, 12, regular, 520, { color: ink });
   drawCenteredTextFit(page, data.course.toUpperCase(), 228, 30, bold, 600, { color: purpleDark, minSize: 17, maxLines: 2, lineHeight: 1.08 });

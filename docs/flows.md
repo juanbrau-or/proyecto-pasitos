@@ -35,13 +35,25 @@ nombres, apellidos, fechaNacimiento, curp, email, curso, fechaInicio, fechaTermi
 
 El CSV acepta los mismos encabezados y equivalentes como `nombre`, `apellido`, `correo`, `grade`, `course`, `startDate`, `endDate` e `issueDate`.
 
+El formato oficial con encabezados es:
+
+```csv
+nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaTermino,calificacion,resultado,fechaEmision
+```
+
+La primera fila de encabezados se detecta e ignora automáticamente en la previsualización y en la revalidación del servidor. También se acepta CSV sin encabezados si conserva ese mismo orden de 11 columnas.
+
 El cliente previsualiza errores y el servidor revalida todo antes de crear registros. Si el actor es ADMIN, cada certificado se firma; si es STAFF, queda pendiente.
+
+La interfaz de carga ofrece una plantilla descargable en `/demo/plantilla-certificados.csv`. Para demos existe `docs/demo/certificados-demo.csv` con datos ficticios.
 
 ## Búsqueda y paginación
 
 La sección interna de certificados tiene búsqueda server-side por folio, persona, curso, estado y resultado. ADMIN y STAFF también pueden buscar por CURP y correo; LECTOR no usa esos campos.
 
 La paginación permite elegir 5, 10, 20 o 50 certificados por página y conserva búsqueda/filtros en query params.
+
+El listado principal muestra folio, persona, curso, resultado/calificación, estado, emisión/vencimiento, datos internos autorizados, creador/firma y acciones. La huella criptográfica no aparece en esta tabla; se conserva para verificación técnica, PDF y flujos criptográficos.
 
 ## Rechazo, revocación y eliminación
 

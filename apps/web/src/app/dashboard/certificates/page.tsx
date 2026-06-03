@@ -17,7 +17,6 @@ import { formatGrade, resultLabel } from "@/lib/certificate-batch";
 import { certificateStatus, certificateStatusLabel } from "@/lib/certificates";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { truncateMiddle } from "@/lib/hash";
 import { can } from "@/lib/rbac";
 
 function userLabel(users: Map<string, string>, userId: string | null | undefined): string {
@@ -368,14 +367,13 @@ export default async function CertificatesPage({
                 <th>Fechas</th>
                 <th>Datos internos</th>
                 <th>Creado / firma</th>
-                <th>Huella</th>
                 <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
               {certificates.length === 0 ? (
                 <tr>
-                  <td colSpan={10}>
+                  <td colSpan={9}>
                     <p className="page-description" style={{ margin: 0 }}>No hay certificados que coincidan con la búsqueda.</p>
                   </td>
                 </tr>
@@ -395,9 +393,11 @@ export default async function CertificatesPage({
                     <td>
                       <strong>Emisión:</strong> {formatDate(certificate.issueDate)}
                       <br />
-                      <strong>Curso:</strong> {certificate.courseStartDate ? formatDate(certificate.courseStartDate) : "-"} - {certificate.courseEndDate ? formatDate(certificate.courseEndDate) : "-"}
-                      <br />
-                      <span className="page-description" style={{ margin: 0 }}>{certificate.expiresAt ? `Vence ${formatDate(certificate.expiresAt)}` : "Sin vencimiento"}</span>
+                      {certificate.expiresAt ? (
+                        <><strong>Vencimiento:</strong> {formatDate(certificate.expiresAt)}</>
+                      ) : (
+                        <span className="page-description" style={{ margin: 0 }}>Sin vencimiento</span>
+                      )}
                     </td>
                     <td>
                       {user.role === "LECTOR" ? (
@@ -429,7 +429,6 @@ export default async function CertificatesPage({
                         </>
                       ) : null}
                     </td>
-                    <td className="hash">{truncateMiddle(certificate.contentHash)}</td>
                     <td>
                       <div className="button-row">
                         {canDownloadPdf ? (

@@ -34,6 +34,6 @@ Usuarios demo:
 - `staff1@pasitos.local` / `pasitos-staff-1`
 - `lector1@pasitos.local` / `pasitos-lector-1`
 
-Los certificados nuevos usan folios alfanuméricos de 16 caracteres, sin prefijo `cert_`. La verificación pública está en `/verify`.
+Los certificados nuevos usan folios alfanuméricos de 16 caracteres, sin prefijo `cert_`. La verificación pública está en `/verify`. Para carga masiva hay plantilla descargable en `/demo/plantilla-certificados.csv` y un CSV ficticio de demo en `docs/demo/certificados-demo.csv`.
 
 Documentación principal en `docs/`.

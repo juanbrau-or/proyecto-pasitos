@@ -145,6 +145,22 @@ Abre el modelo `User` para consultar usuarios, roles, estado activo y fecha de c
 
 Si la verificación pública muestra "firma no verificable", confirma que `services/signing` esté corriendo, que `SIGNING_SERVICE_URL` apunte al puerto correcto y que `SIGNING_SERVICE_TOKEN` coincida entre la app web y el servicio.
 
+## CSV demo para certificados
+
+En emisión en lote, la pestaña **Carga CSV** permite descargar una plantilla pública:
+
+```txt
+/demo/plantilla-certificados.csv
+```
+
+La copia de documentación está en `docs/demo/plantilla-certificados.csv` y contiene solo encabezados. Para una demo funcional puedes usar `docs/demo/certificados-demo.csv`, que incluye registros ficticios con el formato:
+
+```csv
+nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaTermino,calificacion,resultado,fechaEmision
+```
+
+El CSV oficial usa encabezados, fechas `YYYY-MM-DD`, calificación de 0 a 100 y resultado `ACREDITADO`, `NO_ACREDITADO` o `PENDIENTE`. La fila de encabezados se ignora automáticamente al previsualizar y al emitir en servidor. No uses datos reales en demos.
+
 ## Diagnosticar certificados
 
 Para revisar la evidencia GPG de un certificado:

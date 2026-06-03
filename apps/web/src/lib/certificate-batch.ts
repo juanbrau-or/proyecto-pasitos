@@ -26,10 +26,37 @@ export interface CertificateBatchParseResult {
 
 export type GradeValue = string | number | { toString(): string } | null | undefined;
 
+export const certificateCsvHeaders = [
+  "nombres",
+  "apellidos",
+  "fechaNacimiento",
+  "curp",
+  "email",
+  "curso",
+  "fechaInicio",
+  "fechaTermino",
+  "calificacion",
+  "resultado",
+  "fechaEmision",
+] as const;
+
 const gradePattern = /^(?:100(?:\.0{1,2})?|(?:\d{1,2})(?:\.\d{1,2})?)$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const curpPattern = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/;
 const resultValues: CertificateResult[] = ["ACREDITADO", "NO_ACREDITADO", "PENDIENTE"];
+const certificateCsvFieldOrder: Array<keyof CertificateBatchStudent> = [
+  "firstName",
+  "lastName",
+  "birthDate",
+  "curp",
+  "email",
+  "course",
+  "courseStartDate",
+  "courseEndDate",
+  "grade",
+  "result",
+  "issueDate",
+];
 
 const headerAliases: Record<keyof CertificateBatchStudent, string[]> = {
   firstName: ["nombres", "nombre", "firstname", "firstnames", "studentfirstname"],
@@ -47,6 +74,7 @@ const headerAliases: Record<keyof CertificateBatchStudent, string[]> = {
 
 function normalizeHeader(value: string): string {
   return value
+    .replace(/^\uFEFF/, "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -333,43 +361,60 @@ export function parseCertificateCsv(text: string): CertificateBatchParseResult {
     acc[field as keyof CertificateBatchStudent] = headers.findIndex((header) => aliases.includes(header));
     return acc;
   }, {} as Record<keyof CertificateBatchStudent, number>);
+  const recognizedHeaderCount = Object.values(indexes).filter((index) => index >= 0).length;
+  const hasHeader = recognizedHeaderCount > 0;
 
-  for (const [field, index] of Object.entries(indexes)) {
-    if (index < 0) {
-      const labels: Record<string, string> = {
-        firstName: "nombres",
-        lastName: "apellidos",
-        birthDate: "fechaNacimiento",
-        curp: "curp",
-        email: "email/correo",
-        course: "curso",
-        courseStartDate: "fechaInicio",
-        courseEndDate: "fechaTermino",
-        grade: "calificacion",
-        result: "resultado",
-        issueDate: "fechaEmision",
-      };
-      errors.push({ row: records[0].row, message: `Falta columna ${labels[field] ?? field}.` });
+  if (hasHeader) {
+    for (const [field, index] of Object.entries(indexes)) {
+      if (index < 0) {
+        const labels: Record<string, string> = {
+          firstName: "nombres",
+          lastName: "apellidos",
+          birthDate: "fechaNacimiento",
+          curp: "curp",
+          email: "email/correo",
+          course: "curso",
+          courseStartDate: "fechaInicio",
+          courseEndDate: "fechaTermino",
+          grade: "calificacion",
+          result: "resultado",
+          issueDate: "fechaEmision",
+        };
+        errors.push({ row: records[0].row, message: `Falta columna ${labels[field] ?? field}.` });
+      }
     }
-  }
-  if (Object.values(indexes).some((index) => index < 0)) return { students, errors };
+    if (Object.values(indexes).some((index) => index < 0)) return { students, errors };
 
-  records.slice(1).forEach((record) => {
-    const student = validateStudent(record.row, {
-      firstName: record.fields[indexes.firstName] ?? "",
-      lastName: record.fields[indexes.lastName] ?? "",
-      birthDate: record.fields[indexes.birthDate] ?? "",
-      curp: record.fields[indexes.curp] ?? "",
-      email: record.fields[indexes.email] ?? "",
-      course: record.fields[indexes.course] ?? "",
-      courseStartDate: record.fields[indexes.courseStartDate] ?? "",
-      courseEndDate: record.fields[indexes.courseEndDate] ?? "",
-      grade: record.fields[indexes.grade] ?? "",
-      result: record.fields[indexes.result] ?? "",
-      issueDate: record.fields[indexes.issueDate] ?? "",
-    }, errors);
-    if (student) students.push(student);
-  });
+    records.slice(1).forEach((record) => {
+      const student = validateStudent(record.row, {
+        firstName: record.fields[indexes.firstName] ?? "",
+        lastName: record.fields[indexes.lastName] ?? "",
+        birthDate: record.fields[indexes.birthDate] ?? "",
+        curp: record.fields[indexes.curp] ?? "",
+        email: record.fields[indexes.email] ?? "",
+        course: record.fields[indexes.course] ?? "",
+        courseStartDate: record.fields[indexes.courseStartDate] ?? "",
+        courseEndDate: record.fields[indexes.courseEndDate] ?? "",
+        grade: record.fields[indexes.grade] ?? "",
+        result: record.fields[indexes.result] ?? "",
+        issueDate: record.fields[indexes.issueDate] ?? "",
+      }, errors);
+      if (student) students.push(student);
+    });
+  } else {
+    records.forEach((record) => {
+      if (record.fields.length !== certificateCsvFieldOrder.length) {
+        errors.push({ row: record.row, message: `Usa ${certificateCsvFieldOrder.length} columnas en el orden documentado o agrega la fila de encabezados.` });
+        return;
+      }
+      const raw = certificateCsvFieldOrder.reduce((acc, field, index) => {
+        acc[field] = record.fields[index] ?? "";
+        return acc;
+      }, {} as Record<keyof CertificateBatchStudent, string>);
+      const student = validateStudent(record.row, raw, errors);
+      if (student) students.push(student);
+    });
+  }
 
   if (students.length === 0 && errors.length === 0) {
     errors.push({ row: 0, message: "El CSV no contiene estudiantes." });

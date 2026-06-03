@@ -1,8 +1,9 @@
 "use client";
 
-import { FileText, Upload } from "lucide-react";
+import { Download, FileText, Upload } from "lucide-react";
 import { useMemo, useState, type ChangeEvent } from "react";
 import {
+  certificateCsvHeaders,
   parseCertificateCsv,
   parseManualCertificateEntries,
   resultLabel,
@@ -74,10 +75,23 @@ export function BatchCertificateForm({
           />
         </div>
       ) : (
-        <div className="field">
-          <label htmlFor="csvFile">Archivo CSV</label>
-          <input id="csvFile" name="csvFile" type="file" accept=".csv,text/csv" required onChange={handleCsvChange} />
-        </div>
+        <>
+          <div className="csv-format-note">
+            <p>
+              El CSV debe incluir las columnas: {certificateCsvHeaders.join(", ")}.
+            </p>
+            <p>
+              Puedes descargar la plantilla, llenarla con datos ficticios o autorizados y subirla aquí.
+            </p>
+            <a className="outline-button" href="/demo/plantilla-certificados.csv" download>
+              <Download size={17} /> Descargar plantilla CSV
+            </a>
+          </div>
+          <div className="field">
+            <label htmlFor="csvFile">Archivo CSV</label>
+            <input id="csvFile" name="csvFile" type="file" accept=".csv,text/csv" required onChange={handleCsvChange} />
+          </div>
+        </>
       )}
 
       <div className="batch-preview">

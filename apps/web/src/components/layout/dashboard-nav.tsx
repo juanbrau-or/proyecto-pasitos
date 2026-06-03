@@ -19,7 +19,7 @@ function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function DashboardNav({ role }: { role: Role }) {
+export function DashboardNav({ role, collapsed = false }: { role: Role; collapsed?: boolean }) {
   const pathname = usePathname();
   const visibleItems = navItems.filter((item) => can(role, item.permission));
   const verifyActive = pathname === "/verify" || pathname.startsWith("/verify/");
@@ -32,6 +32,7 @@ export function DashboardNav({ role }: { role: Role }) {
           className={isActivePath(pathname, item.href) ? "nav-link active" : "nav-link"}
           href={item.href}
           key={item.href}
+          title={collapsed ? item.label : undefined}
         >
           {icons[item.label]}
           <span>{item.label}</span>
@@ -41,6 +42,7 @@ export function DashboardNav({ role }: { role: Role }) {
         aria-current={verifyActive ? "page" : undefined}
         className={verifyActive ? "nav-link public-link active" : "nav-link public-link"}
         href="/verify"
+        title={collapsed ? "Verificación pública" : undefined}
       >
         <ShieldCheck size={18} />
         <span>Verificación pública</span>

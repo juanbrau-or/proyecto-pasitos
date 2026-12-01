@@ -12,7 +12,8 @@
     "db:seed": "node prisma/seed.mjs",
     "db:studio": "prisma studio",
     "verify:certificate": "node scripts/verify-certificate.mjs",
-    "smoke:signing": "tsx scripts/smoke-signing.ts"
+    "smoke:signing": "tsx scripts/smoke-signing.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
@@ -38,6 +39,7 @@
     "prisma": "^6.19.0",
     "tailwindcss": "^4",
     "tsx": "^4.22.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.4"
   }
 }

@@ -8,6 +8,8 @@
     "dev:signing": "cd services/signing && python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload",
     "build": "pnpm --filter web build",
     "lint": "pnpm --filter web lint",
+    "test": "pnpm --filter web test",
+    "test:signing": "cd services/signing && .venv/bin/python -m pytest",
     "db:generate": "pnpm --filter web db:generate",
     "db:push": "pnpm --filter web db:push",
     "db:seed": "pnpm --filter web db:seed",

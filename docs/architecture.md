@@ -26,7 +26,7 @@ La app web implementa:
 - gráficas con `recharts`;
 - aviso público de privacidad.
 
-El módulo de documentos/firma institucional separado fue eliminado. No se elimina el servicio de firma porque certificados lo usan.
+La firma institucional se aplica solo a certificados. No hay un módulo genérico de documentos firmados, lo que mantiene acotada la superficie criptográfica y el flujo de la organización.
 
 ## Servicio de firma
 
@@ -49,9 +49,9 @@ El servicio firma bytes UTF-8 exactos en modo detached. Usa `--pinentry-mode loo
 - `grade`, `result`, `issueDate`, `expiresAt`;
 - evidencia GPG: `canonicalPayload`, `canonicalPayloadHash`, `signature`, `signatureAlgorithm`, `signingKeyId`, `signedByUserId`, `signedAt`.
 
-`studentName` se conserva como nombre completo para listados, verificación y compatibilidad.
+`studentName` guarda el nombre completo para listados y verificación.
 
-Los folios nuevos se generan con `generateCertificateId()`: 16 caracteres alfanuméricos, sin guiones bajos y sin prefijo `cert_`. La función verifica colisión contra la base antes de crear el certificado.
+Los folios se generan con `generateCertificateId()`: 16 caracteres alfanuméricos tomados de un alfabeto sin caracteres ambiguos (sin `I`, `O`, `0` ni `1`). La función verifica colisión contra la base antes de crear el certificado.
 
 El payload canónico es versión `certificate-v2`. Incluye el registro interno completo y se persiste como string exacto firmado. La verificación criptográfica usa ese string persistido, no reconstruye el payload como fuente principal.
 

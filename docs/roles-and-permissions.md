@@ -54,8 +54,6 @@ Usuario sin sesión. Solo verifica certificados y consulta PDF público cuando e
 
 No se puede dejar el sistema sin administradores activos. Los cambios de rol se confirman en UI, se validan en server action y se auditan con `UPDATE_USER_ROLE`.
 
-La sección de documentos/firma institucional separada fue removida y ya no aparece en navegación ni permisos.
-
 ## Fuente técnica
 
 La matriz vive en `apps/web/src/lib/rbac.ts`. El middleware, la navegación y las acciones server-side usan esa misma fuente:

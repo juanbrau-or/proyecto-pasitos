@@ -33,7 +33,7 @@ La captura manual usa una línea por certificado con 10 u 11 columnas:
 nombres, apellidos, fechaNacimiento, curp, email, curso, fechaInicio, fechaVencimiento, calificacion, resultado, observaciones
 ```
 
-El CSV acepta los mismos encabezados y equivalentes como `nombre`, `apellido`, `correo`, `grade`, `course`, `startDate` y `expiresAt`. Si un CSV viejo trae `fechaEmision`, se ignora con advertencia porque la emisión se asigna en servidor.
+El CSV acepta los mismos encabezados y equivalentes como `nombre`, `apellido`, `correo`, `grade`, `course`, `startDate` y `expiresAt`. Si un CSV incluye `fechaEmision`, se ignora con una advertencia porque la emisión se asigna en servidor.
 
 El formato oficial con encabezados es:
 
@@ -53,7 +53,7 @@ La sección interna de certificados tiene búsqueda server-side por folio, perso
 
 La paginación permite elegir 5, 10, 20 o 50 certificados por página y conserva búsqueda/filtros en query params.
 
-El listado principal muestra folio, persona, curso, resultado/calificación, estado, emisión/vencimiento, datos internos autorizados, creador/firma y acciones. La huella criptográfica no aparece en esta tabla; se conserva para verificación técnica, PDF y flujos criptográficos.
+El listado principal muestra folio, persona, curso, resultado/calificación, estado, emisión/vencimiento, datos internos autorizados, creador/firma y acciones. La huella criptográfica no aparece en esta tabla; está disponible en la verificación técnica.
 
 ## Rechazo, revocación y eliminación
 

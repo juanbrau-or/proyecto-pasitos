@@ -9,7 +9,7 @@ La plataforma interna de Pasitos centraliza procesos administrativos sensibles p
 - auditoría visual y detalle filtrable;
 - autenticación y control de acceso por roles.
 
-El módulo separado de documentos institucionales fue retirado. El servicio GPG se conserva porque sigue firmando certificados.
+La firma criptográfica institucional se aplica exclusivamente a certificados.
 
 ## Módulos
 
@@ -27,7 +27,7 @@ La barra lateral del dashboard puede colapsarse para dar más espacio horizontal
 
 Los certificados guardan datos internos suficientes para trazabilidad e integridad criptográfica. El payload GPG protege el registro completo, incluyendo datos sensibles o de cuidado especial.
 
-Los folios nuevos son códigos alfanuméricos de 16 caracteres, sin prefijo `cert_` y sin guiones bajos.
+Los folios son códigos alfanuméricos de 16 caracteres.
 
 La verificación pública y el PDF muestran solo:
 
@@ -46,7 +46,7 @@ No muestran CURP, fecha de nacimiento, correo electrónico, observaciones ni pay
 
 La eliminación interna de certificados es solo para ADMIN. Requiere marcar una única casilla de confirmación y después aceptar una advertencia final en modal; la eliminación sigue siendo soft delete y queda auditada. Los certificados firmados deben revocarse antes de eliminarse.
 
-En el listado interno principal de certificados no se muestra la columna **Huella**. La columna **Fechas** se limita a emisión y vencimiento del certificado; la fecha de inicio del curso queda disponible en el detalle interno, PDF y payload.
+Para mantener legible el listado interno de certificados, la huella criptográfica no se muestra como columna y la columna **Fechas** se limita a emisión y vencimiento del certificado; la fecha de inicio del curso queda disponible en el detalle interno, PDF y payload.
 
 ## CSV de certificados
 
@@ -56,9 +56,9 @@ El formato oficial de carga masiva usa encabezados:
 nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaVencimiento,calificacion,resultado,observaciones
 ```
 
-Las fechas usan `YYYY-MM-DD`, la calificación debe estar entre 0 y 100 con máximo 2 decimales, y `resultado` acepta `ACREDITADO`, `NO_ACREDITADO` o `PENDIENTE`. `fechaVencimiento` puede quedar vacía. `observaciones` puede quedar vacía, debe ser breve y no debe contener comas en CSV. La fila de encabezados se ignora automáticamente en cliente y servidor. Si un CSV viejo trae `fechaEmision`, se ignora con advertencia no bloqueante.
+Las fechas usan `YYYY-MM-DD`, la calificación debe estar entre 0 y 100 con máximo 2 decimales, y `resultado` acepta `ACREDITADO`, `NO_ACREDITADO` o `PENDIENTE`. `fechaVencimiento` puede quedar vacía. `observaciones` puede quedar vacía, debe ser breve y no debe contener comas en CSV. La fila de encabezados se ignora automáticamente en cliente y servidor. Si un CSV incluye la columna `fechaEmision`, se ignora con una advertencia no bloqueante, porque la fecha de emisión la asigna el servidor.
 
-Las validaciones de emisión revisan nombre(s), apellidos, fecha de nacimiento no futura ni anterior a 1900, CURP mexicana de 18 caracteres, email, curso, fecha de inicio, vencimiento posterior o igual al inicio, calificación y resultado. Los errores esperados se muestran en el formulario o por fila en lote, sin pantalla runtime de Next.
+Las validaciones de emisión revisan nombre(s), apellidos, fecha de nacimiento no futura ni anterior a 1900, CURP mexicana de 18 caracteres, email, curso, fecha de inicio, vencimiento posterior o igual al inicio, calificación y resultado. Los errores esperados se muestran en el formulario o, en lote, por fila.
 
 La plantilla pública descargable está en `/demo/plantilla-certificados.csv` y contiene solo encabezados. Para demostración existe `docs/demo/certificados-demo.csv` con registros ficticios; no debe reemplazarse por datos reales de personas.
 

@@ -43,14 +43,6 @@ pnpm --filter web db:seed
 
 Ese reset es destructivo y borra datos locales. No lo ejecutes contra una base con información que necesites conservar.
 
-Si existen datos viejos con folios `cert_`, regenera la base local demo:
-
-```bash
-rm -f apps/web/prisma/dev.db apps/web/prisma/dev.db-journal
-pnpm --filter web db:push
-pnpm --filter web db:seed
-```
-
 Secuencia recomendada después de cambios de schema:
 
 ```bash
@@ -171,7 +163,7 @@ Para revisar la evidencia GPG de un certificado:
 pnpm --filter web verify:certificate <folio-de-16-caracteres>
 ```
 
-El script muestra estado, `signedAt`, firmante, hash persistido del payload, hash recalculado, existencia de firma, fingerprint y resultado de GPG. Los folios nuevos tienen 16 caracteres alfanuméricos y no usan el prefijo `cert_`.
+El script muestra estado, `signedAt`, firmante, hash persistido del payload, hash recalculado, existencia de firma, fingerprint y resultado de GPG. Los folios tienen 16 caracteres alfanuméricos.
 
 Smoke test demo:
 

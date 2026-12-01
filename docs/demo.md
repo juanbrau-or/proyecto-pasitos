@@ -33,6 +33,6 @@ La barra lateral izquierda puede contraerse con el botón de menú para dar más
 
 En el listado interno de certificados:
 
-- la columna **Huella** ya no aparece;
+- la huella criptográfica no se muestra como columna (está en la verificación técnica);
 - el folio de 16 caracteres tiene ancho suficiente y usa fuente monoespaciada;
 - la columna **Fechas** muestra solo emisión y vencimiento.

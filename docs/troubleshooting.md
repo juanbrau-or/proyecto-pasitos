@@ -35,7 +35,7 @@ Si el error aparece al crear un certificado como ADMIN y el log dice `signature 
 - `payloadBytes` debe coincidir entre firma, verificación y longitud local;
 - el fingerprint debe corresponder a la llave del `GNUPGHOME` activo.
 
-Reinicia el servicio de firma después de cambiar `services/signing/app/main.py`, porque la app web puede seguir hablando con una instancia vieja. Ejecuta:
+Si modificaste el servicio de firma, reinícialo para que la app web no use una instancia anterior. Después ejecuta:
 
 ```bash
 pnpm --filter web smoke:signing
@@ -43,9 +43,9 @@ pnpm --filter web smoke:signing
 
 Ese smoke reproduce el flujo de UI: firma inmediata de ADMIN, certificado pendiente creado por STAFF y firma posterior por ADMIN.
 
-## Certificado heredado sin payload
+## Certificado firmado sin payload
 
-Si un certificado `SIGNED` no tiene `canonicalPayload`, fue creado antes de la evidencia criptográfica persistida o la base local está desactualizada. En desarrollo, regenera datos:
+Si un certificado `SIGNED` no tiene `canonicalPayload`, la base local no corresponde al esquema actual. En desarrollo, regenera datos:
 
 ```bash
 pnpm --filter web db:generate
@@ -61,16 +61,6 @@ pnpm --filter web db:seed
 ```
 
 No ejecutes reset destructivo contra datos que necesites conservar.
-
-## Folios antiguos `cert_`
-
-Los certificados nuevos usan folios alfanuméricos de 16 caracteres. Si una base local vieja conserva folios `cert_`, regenera la base demo:
-
-```bash
-rm -f apps/web/prisma/dev.db apps/web/prisma/dev.db-journal
-pnpm --filter web db:push
-pnpm --filter web db:seed
-```
 
 ## Llave GPG demo
 
@@ -97,16 +87,6 @@ Luego verifica:
 pnpm --filter web smoke:signing
 ```
 
-## Documentos retirados
-
-La ruta `/dashboard/documents` y el modelo `Document` fueron eliminados. Si una base local vieja tiene tabla `documents`, el primer `db:push` puede pedir aceptar pérdida de datos. En desarrollo local puedes ejecutar:
-
-```bash
-pnpm --filter web exec prisma db push --accept-data-loss
-```
-
-Después de eso el comando normal `pnpm --filter web db:push` debe pasar.
-
 ## Duplicados de certificados
 
 Si al crear un certificado aparece el aviso de duplicado, busca un certificado `SIGNED` vigente o `PENDING_SIGNATURE` con la misma CURP y curso. Para corregir datos, primero revoca o rechaza el certificado anterior. Certificados vencidos, revocados, rechazados o eliminados no bloquean una nueva emisión.
@@ -117,7 +97,7 @@ En emisión por CSV, los duplicados se muestran por fila antes de crear certific
 Fila 4: Ya existe un certificado vigente o pendiente para Ana Lopez en el curso Puericultura.
 ```
 
-Ese mensaje no debe abrir una pantalla runtime de Next. Si aparece un runtime error por duplicado, revisa que la acción de lote esté usando el resultado controlado y que el CSV se haya revalidado en servidor.
+Los duplicados se reportan como errores de validación en el formulario; el lote no se emite parcialmente.
 
 ## Errores de CSV
 
@@ -129,7 +109,7 @@ nombres,apellidos,fechaNacimiento,curp,email,curso,fechaInicio,fechaVencimiento,
 
 Revisa estos puntos si el lote no se emite:
 
-- `fechaEmision` ya no es requerida; si existe en un CSV viejo, se ignora.
+- `fechaEmision` no forma parte del formato; si el CSV la incluye, se ignora.
 - `fechaVencimiento` puede quedar vacía, pero si se llena debe ser igual o posterior a `fechaInicio`.
 - Las observaciones son opcionales, máximo 250 caracteres y sin comas.
 - CURP debe tener formato mexicano de 18 caracteres.

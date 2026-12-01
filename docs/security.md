@@ -70,7 +70,7 @@ CURP, fecha de nacimiento, correo y expedientes no se muestran públicamente. LE
 - revocado;
 - firma inválida;
 - firma no verificable por servicio GPG no disponible;
-- evidencia heredada o incompleta.
+- evidencia criptográfica incompleta.
 
 Si el servicio GPG no responde, la UI reporta "firma no verificable", no "firma inválida". La vista pública solo muestra **Ver PDF** cuando corresponde; no muestra un botón separado de descarga.
 
